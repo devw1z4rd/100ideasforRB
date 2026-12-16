@@ -218,10 +218,8 @@ export const map = {
       "Рухайце карту двума пальцамі",
     ),
   },
-  zoomHint: t(
-    "Приблизьте карту двумя пальцами — появятся посты на реках и обращения жителей.",
-    "Наблізьце карту двума пальцамі, каб убачыць пасты на рэках і звароты жыхароў.",
-  ),
+  regionAir: t("Города с хорошим воздухом", "Гарады з добрым паветрам"),
+  legendTitle: t("Обозначения на карте", "Умоўныя абазначэнні на карце"),
   loading: "Загружаем карту…",
   attribution: t(
     "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · реки и границы стран Natural Earth · воздух CAMS / Open-Meteo",
@@ -229,6 +227,9 @@ export const map = {
   ),
   bounds: [27.25, 51.26, 31.8, 53.36] as [number, number, number, number],
   maxBounds: [25.8, 50.4, 33.6, 54.3] as [number, number, number, number],
+  // Tall screens need more latitude, otherwise the minimum zoom crops the east and west.
+  mobileMaxBounds: [25.8, 48, 33.6, 56] as [number, number, number, number],
+  landscapeMaxBounds: [21, 50.4, 38, 54.3] as [number, number, number, number],
   neighbours: [
     { label: t("Могилёвская обл.", "Магілёўская вобл."), lon: 29.0, lat: 53.26 },
     { label: t("Минская обл.", "Мінская вобл."), lon: 28.05, lat: 52.98 },

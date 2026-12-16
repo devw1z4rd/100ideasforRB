@@ -146,12 +146,16 @@ export function AirOverview({
 
 export function TownCard({
   town,
+  sourceName,
+  onMore,
   districtName,
   reading,
   days,
   className,
 }: {
   town: MapTown
+  sourceName: string
+  onMore?: () => void
   districtName: string | undefined
   reading: AirReading | undefined
   days: ReadonlyArray<{ day: string; value: number | null }>
@@ -167,7 +171,7 @@ export function TownCard({
   return (
     <section
       aria-label={town.name}
-      className={cn("light rounded-xl bg-background p-5 text-foreground shadow-lg", className)}
+      className={cn("rounded-xl bg-background p-5 text-foreground shadow-lg", className)}
     >
       {category ? (
         <p
@@ -244,7 +248,8 @@ export function TownCard({
       )}
 
       <Link
-        to={{ search: `?town=${encodeURIComponent(town.name)}`, hash: "#air" }}
+        to={{ search: `?town=${encodeURIComponent(sourceName)}`, hash: "#air" }}
+        onClick={onMore}
         className="mt-5 flex items-center justify-between border-t border-border pt-4 text-[13px] font-medium text-link hover:text-link-hover"
       >
         {text.card.more}

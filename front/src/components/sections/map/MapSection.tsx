@@ -2,7 +2,6 @@ import { intlLocale } from "@/lib/locale"
 import { useInView, useReducedMotion } from "motion/react"
 import * as m from "motion/react-m"
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link } from "react-router"
 import { useAirDaily, useLatestAir } from "@/api/air"
 import { useBorders, useOblast, useRivers } from "@/api/geo"
 import { parsePbDate } from "@/api/dates"
@@ -15,10 +14,8 @@ import { loadMapView } from "@/components/map/loadMapView"
 import type { MapPlace, MapReport, MapTown } from "@/components/map/types"
 import { Hero } from "@/components/sections/Hero"
 import { HomeSectionShell } from "@/components/sections/HomeSectionShell"
-import { Button } from "@/components/ui/button"
 import type { HomeSection } from "@/content/home"
 import { map as text } from "@/content/map"
-import { cta } from "@/content/nav"
 import { districtName, townName } from "@/content/placeNames"
 import { publicStatuses } from "@/content/reports"
 import { daysBetween, minskToday, periodRange, pointDays } from "@/lib/airStats"
@@ -30,6 +27,7 @@ import { useSelectedTown } from "@/lib/useSelectedTown"
 import { latestQuarter, quarterLabel, sections as waterSectionsOf } from "@/lib/water"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
 import { MapPreview } from "./MapPreview"
+import { MobileMapActions, MobileMapSummary } from "./MobileMap"
 
 const MapView = lazy(loadMapView)
 
@@ -44,10 +42,12 @@ const PADDING_DESKTOP = { top: 48, right: 380, bottom: 80, left: 320 }
 // Data arrived but the map code (~450 KB) didn't within this time: slow network — show the panels and the SVG
 // preview right away.
 const SLOW_NETWORK_MS = 1500
-const PADDING_MOBILE = { top: 32, right: 24, bottom: 80, left: 24 }
+const PADDING_MOBILE = { top: 16, right: 16, bottom: 88, left: 16 }
+const PADDING_LANDSCAPE = { top: 12, right: 16, bottom: 12, left: 16 }
 
 export function MapSection(section: Props) {
   const desktop = useMediaQuery("(min-width: 1024px)")
+  const landscape = useMediaQuery("(orientation: landscape) and (max-width: 1023px)")
   const points = useAirPoints()
   const latest = useLatestAir()
   const districts = useDistrictGeometry()
@@ -95,10 +95,8 @@ export function MapSection(section: Props) {
   // Only opacity, translate and scale (GPU): a filter blur was too expensive on large panels.
   const reduceMotion = useReducedMotion()
   const panelMotion = (side: "left" | "right", delay: number) => ({
-    initial: reduceMotion
-      ? false
-      : { opacity: 0, x: desktop ? (side === "left" ? -48 : 48) : 0, y: desktop ? 0 : 24, scale: 0.96 },
-    animate: mapReady ? { opacity: 1, x: 0, y: 0, scale: 1 } : undefined,
+    initial: reduceMotion ? false : { opacity: 0, x: side === "left" ? -48 : 48, scale: 0.96 },
+    animate: mapReady ? { opacity: 1, x: 0, scale: 1 } : undefined,
     transition: { type: "spring" as const, stiffness: 130, damping: 17, mass: 0.9, delay },
   })
 
@@ -122,7 +120,10 @@ export function MapSection(section: Props) {
     [points.data, districts.data],
   )
 
-  const districtNames = useMemo(() => new Map(districts.data?.map((d) => [d.id, districtName(d)])), [districts.data])
+  const districtNames = useMemo(
+    () => new Map(districts.data?.map((d) => [d.id, districtName(d)])),
+    [districts.data],
+  )
   const townDistrict = (town: MapTown) =>
     (districts.data ?? [])
       .filter((d) => districtTown.get(d.id) === town.id)
@@ -194,7 +195,16 @@ export function MapSection(section: Props) {
     const t = window.setTimeout(() => setPreviewGone(true), 700)
     return () => window.clearTimeout(t)
   }, [mapShown])
-  const padding = desktop ? PADDING_DESKTOP : PADDING_MOBILE
+  const padding = desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
+  const maxBounds = desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
+  const townCard = town && {
+    town,
+    sourceName: points.data?.find((p) => p.id === town.id)?.name ?? town.name,
+    districtName: townDistrict(town),
+    reading: latest.data?.get(town.id),
+    days: townDays,
+  }
+  const overview = { towns, selectedId, onSelect: select, reportsOpen, reportsResolved }
 
   const mapLoading = !previewGone && (!(ready && mapLoaded) || preview) && (
     <div
@@ -209,6 +219,7 @@ export function MapSection(section: Props) {
           oblast={oblast.data?.features[0]}
           towns={towns}
           selectedId={selectedId}
+          maxBounds={maxBounds}
           padding={padding}
         />
       )}
@@ -216,7 +227,7 @@ export function MapSection(section: Props) {
         role="status"
         className={cn(
           "absolute inset-x-0 animate-in text-center text-sm text-muted-foreground delay-1500 duration-700 fill-mode-both fade-in",
-          preview ? "bottom-5" : "top-1/2 -translate-y-1/2",
+          preview ? "bottom-20 lg:bottom-5" : "top-1/2 -translate-y-1/2",
         )}
       >
         {text.loading}
@@ -228,13 +239,13 @@ export function MapSection(section: Props) {
     <HomeSectionShell
       {...section}
       intro={<Hero className="sr-only" />}
-      className="pt-3 pb-8 md:pt-4 md:pb-10"
+      className="pt-0 pb-8 md:pt-0 md:pb-10 lg:pt-4"
     >
       {/* overflow-x-clip: panels slide in from the sides and would otherwise cause horizontal scroll. */}
-      <div className="relative overflow-x-clip">
+      <div className="relative overflow-x-clip max-lg:flex max-lg:h-[max(300px,calc(100svh_-_var(--header-h)_-_1px))] max-lg:flex-col">
         <div
           ref={mapBox}
-          className="relative isolate h-[100vw] max-h-[calc(100svh_-_var(--header-h)_-_48px)] overflow-hidden rounded-xl border border-border bg-(--map-bg) md:h-[calc(100svh_-_var(--header-h)_-_64px)] md:max-h-none lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl"
+          className="relative isolate flex-1 overflow-hidden bg-(--map-bg) lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl lg:border lg:border-border"
         >
           {mapLoading}
           {ready && mapVisible && (
@@ -254,46 +265,32 @@ export function MapSection(section: Props) {
                 levelPosts={levelPosts}
                 waterQuarter={waterQuarter ? quarterLabel(waterQuarter) : ""}
                 shown={shown}
+                maxBounds={maxBounds}
                 padding={padding}
-                skipIntro={preview}
+                skipIntro={!desktop || preview}
                 onReady={onMapReady}
               />
             </Suspense>
           )}
+          {!desktop && <MobileMapActions />}
         </div>
-
-        <p className="mt-2 text-[13px] text-muted-foreground md:hidden">{text.zoomHint}</p>
-        <p className="mt-2 text-[11px] text-muted-foreground lg:hidden">{text.attribution}</p>
-
-        <Button asChild size="lg" className="mt-3 h-12 w-full text-[15px] sm:hidden">
-          <Link to={cta.to}>{cta.label}</Link>
-        </Button>
-
-        <div className="mt-4 grid gap-4 lg:contents">
-          {town && (
-            <m.div className="lg:absolute lg:top-4 lg:right-4 lg:w-[340px]" {...panelMotion("right", 0.12)}>
-              <TownCard
-                town={town}
-                districtName={townDistrict(town)}
-                reading={latest.data?.get(town.id)}
-                days={townDays}
-              />
+        {desktop ? (
+          <>
+            {townCard && (
+              <m.div className="absolute top-4 right-4 w-[340px]" {...panelMotion("right", 0.12)}>
+                <TownCard {...townCard} className="light" />
+              </m.div>
+            )}
+            <m.div className="absolute top-4 left-4 w-[280px]" {...panelMotion("left", 0)}>
+              <AirOverview {...overview} intro={mapReady} />
             </m.div>
-          )}
-          <m.div className="lg:absolute lg:top-4 lg:left-4 lg:w-[280px]" {...panelMotion("left", 0)}>
-            <AirOverview
-              towns={towns}
-              selectedId={selectedId}
-              onSelect={select}
-              reportsOpen={reportsOpen}
-              reportsResolved={reportsResolved}
-              intro={mapReady}
-            />
-          </m.div>
-          <m.div className="lg:absolute lg:bottom-4 lg:left-4 lg:w-[280px]" {...panelMotion("left", 0.24)}>
-            <MapLegend />
-          </m.div>
-        </div>
+            <m.div className="absolute bottom-4 left-4 w-[280px]" {...panelMotion("left", 0.24)}>
+              <MapLegend />
+            </m.div>
+          </>
+        ) : (
+          <MobileMapSummary townCard={townCard} overview={overview} />
+        )}
       </div>
     </HomeSectionShell>
   )

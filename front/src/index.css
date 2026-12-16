@@ -57,8 +57,12 @@ html body[data-scroll-locked] {
    context, so these don't fight the surrounding panels */
 /* Phone overview: only towns; other markers appear when zoomed in (MapView sets data-far below
    EXTRAS_FROM_ZOOM) */
-@media (max-width: 767px) {
+@media (width < 64rem) {
   .eco-map[data-far] .map-extra {
+    display: none;
+  }
+  /* One-finger swipes scroll the page without a full-screen hint covering the map. */
+  .eco-map .maplibregl-cooperative-gesture-screen {
     display: none;
   }
 }

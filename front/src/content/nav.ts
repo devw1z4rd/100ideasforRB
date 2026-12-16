@@ -43,6 +43,7 @@ export const account = (name: string | undefined) => ({
 
 export const footer = {
   data: { to: "/data", label: t("Данные и методика", "Даныя і методыка") },
+  status: { href: "https://stats.uptimerobot.com/JK7hphcPas", label: "Статус сайта" },
   airUpdated: { to: "/data", label: t("Воздух: обновлено", "Паветра: абноўлена") },
   toTop: { label: t("Наверх", "Уверх") },
   hook: t("Заметили свалку, дым или сброс в реку?", "Заўважылі звалку, дым або скід у раку?"),

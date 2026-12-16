@@ -65,8 +65,8 @@ export function HomeSectionShell({
       {/* The map card has its own intro; a shared fade would force extra compositing of the map canvas. */}
       <m.div {...reveal} initial={reduceMotion || variant === "card" ? false : reveal.initial}>
         {variant === "card" ? (
-          <div className="px-3 md:px-4">
-            <div className="dark rounded-2xl bg-background p-3 text-foreground md:p-4 lg:rounded-none lg:bg-transparent lg:p-0">
+          <div className="lg:px-4">
+            <div className="dark bg-background text-foreground lg:bg-transparent">
               {content}
             </div>
           </div>

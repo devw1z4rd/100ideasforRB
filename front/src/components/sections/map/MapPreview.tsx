@@ -11,6 +11,7 @@ type Props = {
   oblast?: OblastFeature
   towns: readonly MapTown[]
   selectedId: string | null
+  maxBounds: typeof text.maxBounds
   padding: { top: number; right: number; bottom: number; left: number }
 }
 
@@ -27,12 +28,9 @@ const projection: Projection = {
 
 const MIN_ZOOM = 5.3
 const MIN_SCALE = (512 * 2 ** MIN_ZOOM) / 360 / SCALE
-const [MAX_WEST, MAX_SOUTH, MAX_EAST, MAX_NORTH] = text.maxBounds
-const [MAX_X0, MAX_Y0] = projection.project(MAX_WEST, MAX_NORTH)
-const [MAX_X1, MAX_Y1] = projection.project(MAX_EAST, MAX_SOUTH)
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
-export function MapPreview({ districts, oblast, towns, selectedId, padding }: Props) {
+export function MapPreview({ districts, oblast, towns, selectedId, padding, maxBounds }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useLayoutEffect(() => {
@@ -56,6 +54,9 @@ export function MapPreview({ districts, oblast, towns, selectedId, padding }: Pr
     [districts, oblast],
   )
 
+  const [west, south, east, north] = maxBounds
+  const [maxX0, maxY0] = projection.project(west, north)
+  const [maxX1, maxY1] = projection.project(east, south)
   const innerW = size ? size.w - padding.left - padding.right : 0
   const innerH = size ? size.h - padding.top - padding.bottom : 0
   const width = size?.w ?? 0
@@ -63,18 +64,18 @@ export function MapPreview({ districts, oblast, towns, selectedId, padding }: Pr
   const scale = Math.max(
     Math.min(innerW / projection.width, innerH / projection.height),
     MIN_SCALE,
-    width / (MAX_X1 - MAX_X0),
-    height / (MAX_Y1 - MAX_Y0),
+    width / (maxX1 - maxX0),
+    height / (maxY1 - maxY0),
   )
   const dx = clamp(
     padding.left + (innerW - projection.width * scale) / 2,
-    width - MAX_X1 * scale,
-    -MAX_X0 * scale,
+    width - maxX1 * scale,
+    -maxX0 * scale,
   )
   const dy = clamp(
     padding.top + (innerH - projection.height * scale) / 2,
-    height - MAX_Y1 * scale,
-    -MAX_Y0 * scale,
+    height - maxY1 * scale,
+    -maxY0 * scale,
   )
 
   return (

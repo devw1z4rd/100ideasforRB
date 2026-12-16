@@ -48,13 +48,13 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <Container className="grid h-14 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-4">
+      <Container className="flex h-14 items-center justify-between gap-x-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] lg:gap-x-4">
         <Link
           to="/"
           aria-label={isBelarusian ? `${site.name} — на галоўную` : `${site.name} — на главную`}
-          className="col-start-1 flex items-center gap-2.5 justify-self-start"
+          className="col-start-1 flex min-w-0 items-center gap-2.5 justify-self-start"
         >
-          <LogoMark />
+          <LogoMark className="shrink-0" />
           <SiteTitle section={onHome ? activeKey : null} />
         </Link>
 
@@ -156,7 +156,7 @@ export function SiteHeader() {
           style={{ animationDelay: "260ms" }}
         >
           <ModerationLink />
-          <Button asChild size="lg" className="hidden sm:inline-flex">
+          <Button asChild size="lg" className={cn("hidden", activeKey === "map" ? "lg:inline-flex" : "sm:inline-flex")}>
             <Link to={cta.to}>
               <span className="xl:hidden">{cta.shortLabel}</span>
               <span className="hidden xl:inline">{cta.label}</span>
@@ -186,13 +186,13 @@ function SiteTitle({ section }: { section: string | null }) {
     anchors.findIndex((a) => a.id === section),
   )
   return (
-    <span className="flex items-baseline font-heading text-base font-semibold tracking-[-0.02em] whitespace-nowrap">
+    <span className="flex min-w-0 items-baseline font-heading text-base font-semibold tracking-[-0.02em] whitespace-nowrap max-[360px]:text-sm">
       {site.brand}&nbsp;
       <span className="grid overflow-hidden">
         {TITLE_TAILS.map((tail, i) => (
           <span
             key={tail}
-            className="col-start-1 row-start-1 transition-[translate,opacity] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+            className="col-start-1 row-start-1 truncate transition-[translate,opacity] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
             style={{ translate: `0 ${Math.sign(i - index) * 100}%`, opacity: i === index ? 1 : 0 }}
           >
             {tail}

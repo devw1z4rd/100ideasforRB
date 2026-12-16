@@ -96,18 +96,13 @@
       }
       .shell-map {
         display: none;
-        margin: 12px 12px 0;
-        padding: 12px;
-        border-radius: 16px;
-        background: #0f0f11;
+        background: #19191c;
       }
       [data-home] .shell-map {
         display: block;
       }
       .shell-map div {
-        height: calc(100svh - 56px - 48px);
-        border: 1px solid #232326;
-        border-radius: 12px;
+        height: calc(100svh - 57px - 117px);
         background: #151517;
         box-sizing: border-box;
       }
@@ -115,21 +110,18 @@
         .shell-in {
           padding: 0 40px;
         }
-        .shell-map {
-          margin: 16px 16px 0;
-          padding: 16px;
-        }
         .shell-map div {
-          height: calc(100svh - 56px - 64px);
+          height: calc(100svh - 57px - 73px);
         }
       }
       @media (min-width: 1024px) {
         .shell-map {
-          padding: 0;
+          margin: 16px 16px 0;
           background: none;
         }
         .shell-map div {
           height: max(640px, calc(100svh - 56px - 32px));
+          border: 1px solid #232326;
           border-radius: 16px;
         }
       }

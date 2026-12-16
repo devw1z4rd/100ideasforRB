@@ -2,7 +2,7 @@ import "maplibre-gl/dist/maplibre-gl.css"
 import { setWorkerUrl, type ExpressionSpecification, type Map as MapLibreMap } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { Droplets, Minus, Plus } from "lucide-react"
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import MapGL, {
   Layer,
   Marker,
@@ -26,6 +26,7 @@ import { scaleBar, snapToLines } from "@/lib/mapGeo"
 import { cn } from "@/lib/utils"
 import { ReportIcon } from "./ReportIcon"
 import { RiverTriangle } from "./RiverTriangle"
+import { watchTownLabel } from "./townLabel"
 import { MapTipContent, type MapTip } from "./MapTipContent"
 import { clearDrawn, INTRO_MIN_ZOOM, introCamera, playIntro, setDrawn, type IntroStage } from "./intro"
 import type { MapPlace, MapReport, MapTown } from "./types"
@@ -56,6 +57,7 @@ type Props = {
   waterQuarter: string
   levelPosts: readonly PostSummary[]
   shown: MapLayersShown
+  maxBounds: typeof text.maxBounds
   padding: { top: number; right: number; bottom: number; left: number }
   skipIntro?: boolean
   onReady?: () => void
@@ -283,6 +285,7 @@ function MapView({
   waterQuarter,
   levelPosts,
   shown,
+  maxBounds,
   padding,
   skipIntro,
   onReady,
@@ -382,12 +385,24 @@ function MapView({
     mapRef.current?.fitBounds(text.bounds, { padding, duration: 0 })
   }, [padding])
 
+  // On rotation the media query can change before the canvas gets its final size.
+  useEffect(() => {
+    if (!mapInstance || shown.labels) return
+    const refit = () => {
+      if (stageRef.current === 4) mapInstance.fitBounds(text.bounds, { padding: paddingRef.current, duration: 0 })
+    }
+    mapInstance.on("resize", refit)
+    return () => {
+      mapInstance.off("resize", refit)
+    }
+  }, [mapInstance, shown.labels])
+
   useEffect(() => {
     const map = mapRef.current?.getMap()
     if (stage < 4 || !map || reduce) return
     clearDrawn(map, { ...drawLayers.outline, ...drawLayers.rivers })
     map.setMinZoom(MIN_ZOOM)
-    map.setMaxBounds(text.maxBounds)
+    map.setMaxBounds(maxBounds)
     if (introPadding.current !== paddingRef.current) {
       map.fitBounds(text.bounds, { padding: paddingRef.current, duration: 0 })
     }
@@ -491,6 +506,27 @@ function MapView({
   }, [townsOn, restOn])
   const later = (ms: number) => `${Math.max(0, ms - (reduce ? 0 : REST_WAVE_MS))}ms`
 
+  // Expanded touch targets overlap at overview zoom. Pick the nearest center
+  // instead of letting the last marker in DOM order win.
+  const townAtTap = (target: MapTown, event: React.MouseEvent) => {
+    const map = mapRef.current
+    if (shown.labels || !event.detail || !map) return target
+    const frame = map.getContainer().getBoundingClientRect()
+    const x = event.clientX - frame.left
+    const y = event.clientY - frame.top
+    let nearest = target
+    let distance = Infinity
+    for (const town of towns) {
+      const point = map.project([town.lon, town.lat])
+      const d = Math.hypot(x - point.x, y - point.y)
+      if (d < distance) {
+        nearest = town
+        distance = d
+      }
+    }
+    return nearest
+  }
+
   const townMarkers = useMemo(
     () =>
       townsOn && (
@@ -502,11 +538,11 @@ function MapView({
             const left = text.labelsLeft.includes(t.name)
             return (
               <Marker
-                key={t.id}
+                key={`${t.id}-${shown.labels}`}
                 longitude={t.lon}
                 latitude={t.lat}
-                anchor={left ? "right" : "left"}
-                style={left ? { marginRight: -6, zIndex: Z.towns } : { marginLeft: -6, zIndex: Z.towns }}
+                anchor={!shown.labels ? "center" : left ? "right" : "left"}
+                style={{ zIndex: Z.towns, ...(shown.labels && (left ? { marginRight: -6 } : { marginLeft: -6 })) }}
               >
                 <Tooltip
                   text={text.controls.dblClickTown}
@@ -529,19 +565,19 @@ function MapView({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
-                      onSelectTown(t.id)
+                      onSelectTown(townAtTap(t, e).id)
                     }}
                     onDoubleClick={(e) => {
                       e.stopPropagation()
-                      zoomToTown(t)
+                      zoomToTown(townAtTap(t, e))
                     }}
                     aria-pressed={selected}
                     aria-label={category ? `${t.name}: AQI ${Math.round(t.aqi!)}, ${category.label}` : t.name}
                     className={cn(
-                      "map-pop group flex cursor-pointer items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-ring",
+                      "map-pop group relative flex cursor-pointer items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-ring max-lg:after:absolute max-lg:after:-inset-2 max-lg:after:rounded-full",
                       left && "flex-row-reverse",
                     )}
-                    style={{ animationDelay: `${popDelay(t.lon, t.lat)}ms` }}
+                    style={{ animationDelay: reduce ? "0ms" : `${popDelay(t.lon, t.lat)}ms` }}
                   >
                     <span
                       className={cn(
@@ -562,7 +598,7 @@ function MapView({
                         />
                       )}
                     </span>
-                    {(shown.labels || selected || gomel) && (
+                    {shown.labels && (
                       <span
                         className={cn(
                           "whitespace-nowrap text-foreground [text-shadow:0_0_3px_var(--map-bg),0_0_6px_var(--map-bg)] group-hover:underline",
@@ -748,6 +784,14 @@ function MapView({
     [restOn, towns, shown, riverLabels, places, waterSections, levelPosts, reports],
   )
 
+  const labelRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const label = labelRef.current
+    const root = rootRef.current
+    const map = mapRef.current?.getMap()
+    if (map && label && root) return watchTownLabel(map, root, label)
+  }, [mapInstance, townMarkers, restMarkers])
+
   return (
     <div
       className={cn(
@@ -761,7 +805,7 @@ function MapView({
         ref={mapRef}
         mapStyle={style}
         initialViewState={{ bounds: text.bounds, fitBoundsOptions: { padding } }}
-        maxBounds={text.maxBounds}
+        maxBounds={maxBounds}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         doubleClickZoom={false}
@@ -1042,6 +1086,16 @@ function MapView({
         )}
       </MapGL>
 
+      {!shown.labels && selectedId && (
+        <span
+          ref={labelRef}
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute top-0 left-0 rounded-md bg-background/90 px-1.5 py-0.5 text-[13px] font-semibold whitespace-nowrap"
+        >
+          {towns.find((town) => town.id === selectedId)?.name}
+        </span>
+      )}
+
       {dialogUsed && (
         <Suspense fallback={null}>
           <RiverPostDialog
@@ -1055,7 +1109,7 @@ function MapView({
         </Suspense>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-4 p-4 lg:flex">
         <div className="pointer-events-auto flex min-w-0 flex-col gap-1.5 lg:ml-[300px]">
           <ScaleBar map={mapInstance} />
           <p className="hidden truncate text-[11px] text-muted-foreground/80 lg:block">{text.attribution}</p>

@@ -1,5 +1,5 @@
 import { intlLocale, switchLanguage, t } from "@/lib/locale"
-import { ArrowRight, ArrowUp } from "lucide-react"
+import { ArrowRight, ArrowUp, ArrowUpRight } from "lucide-react"
 import { useInView } from "motion/react"
 import { useRef, type ReactNode } from "react"
 import { Link } from "react-router"
@@ -87,6 +87,15 @@ export function SiteFooter() {
               <Link to={footer.data.to} className={navLink}>
                 {footer.data.label}
               </Link>
+              <a
+                href={footer.status.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(navLink, "inline-flex items-center gap-1")}
+              >
+                {footer.status.label}
+                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+              </a>
             </FooterColumn>
           </nav>
         </div>
