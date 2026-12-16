@@ -29,6 +29,7 @@ export function AirOverview({
   reportsResolved,
   className,
   intro = true,
+  animated = true,
 }: {
   towns: readonly MapTown[]
   selectedId: string | null
@@ -37,6 +38,7 @@ export function AirOverview({
   reportsResolved: number
   className?: string
   intro?: boolean
+  animated?: boolean
 }) {
   const withData = towns.filter((t) => t.aqi != null)
   const good = withData.filter((t) => aqiCategory(t.aqi)?.level === "good").length
@@ -62,7 +64,8 @@ export function AirOverview({
       ) : (
         <>
           <p className="mt-2 font-heading text-[44px] leading-none font-semibold tracking-[-0.04em] tabular-nums">
-            <CountUp value={good} play={intro} delay={0.15} /> {text.overview.of(withData.length)}
+            {animated ? <CountUp value={good} play={intro} delay={0.15} /> : good}{" "}
+            {text.overview.of(withData.length)}
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground">{text.overview.goodCaption}</p>
 
@@ -86,8 +89,8 @@ export function AirOverview({
                   )}
                   style={{
                     left: intro ? `${(Math.min(t.aqi!, SCALE_MAX) / SCALE_MAX) * 100}%` : "0%",
-                    transition: "left 1100ms cubic-bezier(0.16, 1, 0.3, 1)",
-                    transitionDelay: `${250 + i * 25}ms`,
+                    transition: animated ? "left 1100ms cubic-bezier(0.16, 1, 0.3, 1)" : undefined,
+                    transitionDelay: animated ? `${250 + i * 25}ms` : undefined,
                   }}
                 />
               </Tooltip>

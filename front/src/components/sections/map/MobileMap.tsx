@@ -1,14 +1,15 @@
-import { ChevronRight, Info, MessageSquarePlus, X } from "lucide-react"
-import { useState, type ComponentProps, type ReactNode } from "react"
+import { ChevronRight, Info, MessageSquarePlus } from "lucide-react"
+import { useState, type ComponentProps } from "react"
 import { Link } from "react-router"
 import { parsePbDate } from "@/api/dates"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetTrigger } from "@/components/ui/sheet"
 import { map as text } from "@/content/map"
 import { cta } from "@/content/nav"
 import { aqiCategory } from "@/lib/aqi"
 import { intlLocale, t } from "@/lib/locale"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
+import { MapDetails } from "./MapDetails"
 
 const clock = new Intl.DateTimeFormat(intlLocale, {
   hour: "2-digit",
@@ -22,44 +23,24 @@ const readingDate = new Intl.DateTimeFormat(intlLocale, {
   timeZone: "Europe/Minsk",
 })
 
-function Details({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <SheetContent
-      side="bottom"
-      showCloseButton={false}
-      aria-describedby={undefined}
-      className="dark max-h-[85dvh] gap-0 overflow-y-auto overscroll-contain rounded-t-2xl bg-background pb-[env(safe-area-inset-bottom)]"
-    >
-      <div className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-background py-1 pr-1 pl-4">
-        <SheetTitle>{title}</SheetTitle>
-        <SheetClose asChild>
-          <Button size="icon" variant="ghost" className="size-11" aria-label={t("Закрыть", "Закрыць")}>
-            <X className="size-5" />
-          </Button>
-        </SheetClose>
-      </div>
-      {children}
-    </SheetContent>
-  )
-}
-
 export function MobileMapActions() {
+  const [open, setOpen] = useState(false)
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 px-3 pb-3">
-      <Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button
             aria-label={text.legendTitle}
             size="icon"
-            className="pointer-events-auto size-11 rounded-full border-border bg-background text-foreground shadow-md hover:bg-muted"
+            className="pointer-events-auto size-12 touch-manipulation rounded-full border-border bg-background text-foreground shadow-md transition-none active:bg-muted"
           >
             <Info className="size-5" />
           </Button>
         </SheetTrigger>
-        <Details title={text.legendTitle}>
+        <MapDetails title={text.legendTitle} onOpenChange={setOpen}>
           <MapLegend className="border-0 p-4" />
           <p className="px-4 pb-5 text-xs leading-relaxed text-muted-foreground">{text.attribution}</p>
-        </Details>
+        </MapDetails>
       </Sheet>
       <Button asChild size="lg" className="pointer-events-auto h-11 gap-2 rounded-full px-4 shadow-md">
         <Link to={cta.to}>
@@ -88,7 +69,10 @@ export function MobileMapSummary({ townCard, overview }: Props) {
       {townCard ? (
         <Sheet open={open === "town"} onOpenChange={(value) => setOpen(value ? "town" : null)}>
           <SheetTrigger asChild>
-            <button type="button" className="flex min-h-[72px] w-full items-center gap-3 py-3 text-left">
+            <button
+              type="button"
+              className="flex min-h-[72px] w-full touch-manipulation items-center gap-3 py-3 text-left active:bg-muted"
+            >
               {category && townCard.town.aqi != null && (
                 <span
                   data-aqi-surface={category.level}
@@ -112,7 +96,7 @@ export function MobileMapSummary({ townCard, overview }: Props) {
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
           </SheetTrigger>
-          <Details title={text.overview.title}>
+          <MapDetails title={text.overview.title} onOpenChange={(value) => setOpen(value ? "town" : null)}>
             {time && (
               <p className="px-4 pt-3 text-xs text-muted-foreground">
                 {t("Модель CAMS", "Мадэль CAMS")} · Open-Meteo ·{" "}
@@ -120,7 +104,7 @@ export function MobileMapSummary({ townCard, overview }: Props) {
               </p>
             )}
             <TownCard {...townCard} onMore={() => setOpen(null)} className="p-4 shadow-none" />
-          </Details>
+          </MapDetails>
         </Sheet>
       ) : (
         <div className="flex min-h-[72px] items-center text-sm text-muted-foreground">
@@ -131,7 +115,7 @@ export function MobileMapSummary({ townCard, overview }: Props) {
         <SheetTrigger asChild>
           <button
             type="button"
-            className="flex min-h-11 w-full items-center gap-3 border-(--rule) text-left text-[13px] max-md:border-t md:border-l md:pl-4"
+            className="flex min-h-11 w-full touch-manipulation items-center gap-3 border-(--rule) text-left text-[13px] active:bg-muted max-md:border-t md:border-l md:pl-4"
           >
             <span className="flex-1">{measured.length ? text.regionAir : text.overview.title}</span>
             <span className="font-medium tabular-nums">
@@ -140,19 +124,23 @@ export function MobileMapSummary({ townCard, overview }: Props) {
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </SheetTrigger>
-        <Details title={t("По области", "Па вобласці")}>
+        <MapDetails
+          title={t("По области", "Па вобласці")}
+          onOpenChange={(value) => setOpen(value ? "region" : null)}
+        >
           <p className="px-4 pt-3 text-xs text-muted-foreground">
             {t("Модель CAMS", "Мадэль CAMS")} · Open-Meteo
           </p>
           <AirOverview
             {...overview}
+            animated={false}
             className="border-0 p-4"
             onSelect={(id) => {
               setOpen(null)
               overview.onSelect(id)
             }}
           />
-        </Details>
+        </MapDetails>
       </Sheet>
     </div>
   )

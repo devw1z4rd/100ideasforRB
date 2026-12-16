@@ -47,6 +47,73 @@ html body[data-scroll-locked] {
   margin-right: 0 !important;
 }
 
+/* Radix waits for the exit animation before releasing focus and scroll. */
+.mobile-nav-panel {
+  transition: none;
+  will-change: transform;
+  animation: nav-enter 280ms cubic-bezier(0.22, 0.8, 0.25, 1) both;
+}
+.mobile-nav-panel[data-state="closed"] {
+  animation: nav-exit 180ms cubic-bezier(0.4, 0, 0.8, 0.35) both;
+}
+.mobile-nav-shade,
+.map-sheet-shade {
+  will-change: opacity;
+  animation: nav-dim 220ms ease-out both;
+}
+.mobile-nav-shade[data-state="closed"],
+.map-sheet-shade[data-state="closed"] {
+  animation: nav-clear 180ms ease-in both;
+}
+@keyframes nav-enter {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes nav-exit {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes nav-dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nav-clear {
+  to {
+    opacity: 0;
+  }
+}
+
+.map-sheet {
+  max-height: 85dvh;
+  animation: map-sheet-in 280ms cubic-bezier(0.22, 0.8, 0.25, 1);
+  transition: transform 200ms ease-out;
+}
+.map-sheet[data-grabbed] {
+  animation: none;
+}
+.map-sheet[data-dragging] {
+  transition: none;
+}
+.map-sheet[data-state="closed"] {
+  animation: map-sheet-out 180ms ease-in both;
+}
+@keyframes map-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes map-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 /* MapLibre popups in the site style; padding lives on MapView's inner block, which keeps the tip open under
    the cursor */
 .eco-map .maplibregl-popup-content {
