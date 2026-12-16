@@ -53,12 +53,20 @@ export function watchTownLabel(map: MapLibreMap, root: HTMLElement, label: HTMLE
     const obstacles = Array.from(root.querySelectorAll(".maplibregl-marker"), (node) =>
       node.getBoundingClientRect(),
     ).filter((r) => r.width && r.height)
-    const point = placeTownLabel(
-      { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2 },
-      label.getBoundingClientRect(),
-      { left: frame.left + 6, right: frame.right - 6, top: frame.top + 6, bottom: frame.bottom - 64 },
-      obstacles,
-    )
+    const center = { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2 }
+    const bounds = {
+      left: frame.left + 6,
+      right: frame.right - 6,
+      top: frame.top + 6,
+      bottom: frame.bottom - 64,
+    }
+    const fit = () => placeTownLabel(center, label.getBoundingClientRect(), bounds, obstacles)
+    delete label.dataset.compact
+    let point = fit()
+    if (label.querySelector(".town-comparison") && !point) {
+      label.dataset.compact = ""
+      point = fit()
+    }
     if (!point) return hide()
     label.style.transform = `translate(${point.left - frame.left}px, ${point.top - frame.top}px)`
     label.style.visibility = "visible"

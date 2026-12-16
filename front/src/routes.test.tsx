@@ -17,6 +17,7 @@ const routesToVerify = [
   "/reset-password",
   "/me",
   "/moderation",
+  "/admin/analytics",
 ]
 
 const navTargets = [...pages.map((p) => p.to), cta.to, login.to, footer.data.to]

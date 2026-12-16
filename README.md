@@ -361,6 +361,17 @@ The target is a small Linux VPS: 1 vCPU, 1–2 GB RAM, Ubuntu 24.04.
 
 Alternatively, the content of `front/dist` can be placed into `back/pb_public/` and served by PocketBase directly. The site works this way, but without brotli and without immutable caching of assets. In this mode PocketBase faces clients directly, so remove the `X-Forwarded-For` header under *Settings → Application → Trusted proxy*: otherwise a client can send the header itself and get around the rate limits.
 
+### Umami analytics (optional)
+
+The site uses the [Umami HTTP collector](https://docs.umami.is/docs/api/sending-stats) and a PocketBase dashboard endpoint. Tested with self-hosted Umami 3.5.1 and PostgreSQL 17. Run the database and Umami in UTC. The dashboard groups the results in Europe/Minsk time.
+
+1. Register a separate website in Umami for each environment. Use a dedicated account with access to that website and generate a [server API key](https://docs.umami.is/docs/api/authentication).
+2. Set `UMAMI_URL` (server origin without `/api`, e.g. `http://127.0.0.1:3099`), `UMAMI_WEBSITE_ID` and `UMAMI_API_KEY` in the environment of the PocketBase service. Restart PocketBase with `back/pb_hooks/analytics.pb.js` in place. Keep the key out of Vite, source control and browser storage.
+3. Before starting Vite or building the frontend, set `VITE_UMAMI_WEBSITE_ID` to the same public website ID and `VITE_UMAMI_ENDPOINT` to the browser-accessible collector URL (locally `http://127.0.0.1:3099/api/send`). On HTTPS use an HTTPS endpoint. When proxying, expose only the collector, keep the dashboard private and avoid forwarding site cookies or authorization headers. Collection is off if either frontend variable is missing.
+4. Visit the public site as a guest. Open **Модерация → Аналитика сайта** (`/admin/analytics`) as a site user with role `admin`. PocketBase enforces this role on `GET /api/eco/analytics?days=1|7|30`. A PocketBase superuser session in `/_/` is separate. The dashboard refreshes once a minute while visible.
+
+Only allowlisted public routes are counted. The tracker skips staff, Do Not Track, private links, query strings and fragments. It sends a referrer origin, viewport device information, browser language and event names. Umami receives the network request including its client IP and User-Agent. Town selections use public reference names. Section views require one second of activity. Report events count form starts and successful submissions independently, without report IDs, coordinates, text or files. Counts are estimates and begin when tracking is enabled. Keep test visits separate from production.
+
 ## 11. Performance
 
 Measurements were taken on 16 Nov 2026 with a production build, compression as configured in the `Caddyfile`, Chrome network throttling and a cold cache.

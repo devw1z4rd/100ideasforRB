@@ -2,6 +2,7 @@ import { Camera, Check, LocateFixed, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router"
 import { useAuth } from "@/api/auth"
+import { track } from "@/api/track"
 import type { GeoPoint, ReportsCategoryOptions } from "@/api/pocketbase-types"
 import { errorStatus, fieldError, useCreateReport } from "@/api/reports"
 import { Container } from "@/components/layout/Container"
@@ -22,6 +23,7 @@ const categories = Object.keys(categoryLabels) as ReportsCategoryOptions[]
 type Locating = "idle" | "busy" | "failed"
 
 export function ReportNewPage() {
+  const started = useRef(false)
   useDocumentTitle(text.title)
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -36,6 +38,11 @@ export function ReportNewPage() {
   const [locating, setLocating] = useState<Locating>("idle")
   const [category, setCategory] = useState<ReportsCategoryOptions | null>(draft.category)
   const [description, setDescription] = useState(draft.description)
+  useEffect(() => {
+    if (started.current || !(point || category || description.trim() || photos.length)) return
+    track("report-start")
+    started.current = true
+  }, [point, category, description, photos.length])
   useEffect(() => saveDraft({ point, category, description }), [point, category, description])
   // Draft photos load asynchronously; start saving only after that, or an empty list would overwrite them.
   const photosLoaded = useRef(false)
@@ -113,6 +120,7 @@ export function ReportNewPage() {
       { location: point, category, description: description.trim(), photos },
       {
         onSuccess: ({ id, key }) => {
+          track("report-sent")
           clearDraft()
           navigate(key ? `/reports/${id}?key=${key}` : `/reports/${id}`, { state: { created: true } })
         },

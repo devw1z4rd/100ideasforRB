@@ -2,11 +2,14 @@ import { ChevronRight, Info, MessageSquarePlus } from "lucide-react"
 import { useState, type ComponentProps } from "react"
 import { Link } from "react-router"
 import { parsePbDate } from "@/api/dates"
+import { track } from "@/api/track"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetTrigger } from "@/components/ui/sheet"
 import { map as text } from "@/content/map"
 import { cta } from "@/content/nav"
 import { aqiCategory } from "@/lib/aqi"
+import { formatNumber } from "@/lib/format"
+import { air } from "@/content/air"
 import { intlLocale, t } from "@/lib/locale"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
 import { MapDetails } from "./MapDetails"
@@ -31,6 +34,7 @@ export function MobileMapActions() {
         <SheetTrigger asChild>
           <Button
             aria-label={text.legendTitle}
+            onClick={() => track("legend")}
             size="icon"
             className="pointer-events-auto size-12 touch-manipulation rounded-full border-border bg-background text-foreground shadow-md transition-none active:bg-muted"
           >
@@ -39,6 +43,12 @@ export function MobileMapActions() {
         </SheetTrigger>
         <MapDetails title={text.legendTitle} onOpenChange={setOpen}>
           <MapLegend className="border-0 p-4" />
+          <p className="px-4 pb-3 text-xs leading-relaxed">
+            {t(
+              "Сравниваем AQI города со средним по городам области за тот же час. Чем ниже индекс, тем чище воздух. Данные модели CAMS.",
+              "Параўноўваем AQI горада з сярэднім па гарадах вобласці за тую ж гадзіну. Чым ніжэйшы індэкс, тым чысцейшае паветра. Даныя мадэлі CAMS.",
+            )}
+          </p>
           <p className="px-4 pb-5 text-xs leading-relaxed text-muted-foreground">{text.attribution}</p>
         </MapDetails>
       </Sheet>
@@ -53,13 +63,15 @@ export function MobileMapActions() {
 }
 
 type Props = {
+  showReading: boolean
   townCard: ComponentProps<typeof TownCard> | undefined
   overview: ComponentProps<typeof AirOverview>
 }
 
-export function MobileMapSummary({ townCard, overview }: Props) {
+export function MobileMapSummary({ townCard, overview, showReading }: Props) {
   const [open, setOpen] = useState<"town" | "region" | null>(null)
   const category = aqiCategory(townCard?.town.aqi)
+  const reading = showReading ? townCard?.reading : undefined
   const time = townCard?.reading && parsePbDate(townCard.reading.ts)
   const measured = overview.towns.filter((town) => town.aqi != null)
   const good = measured.filter((town) => aqiCategory(town.aqi)?.level === "good").length
@@ -71,7 +83,8 @@ export function MobileMapSummary({ townCard, overview }: Props) {
           <SheetTrigger asChild>
             <button
               type="button"
-              className="flex min-h-[72px] w-full touch-manipulation items-center gap-3 py-3 text-left active:bg-muted"
+              onClick={() => track("town-details")}
+              className="flex min-h-[72px] w-full touch-manipulation items-center gap-3 py-1 text-left active:bg-muted"
             >
               {category && townCard.town.aqi != null && (
                 <span
@@ -85,12 +98,20 @@ export function MobileMapSummary({ townCard, overview }: Props) {
                 </span>
               )}
               <span className="min-w-0 flex-1" aria-live="polite" aria-atomic="true">
-                <span className="block font-heading text-xl leading-tight font-semibold">
-                  {townCard.town.name}
-                </span>
-                <span className="block text-[13px] leading-snug text-muted-foreground first-letter:uppercase">
-                  {category ? t("Воздух", "Паветра") + " · " + category.label : text.card.noData}
-                  {time && <time dateTime={time.toISOString()}> · {clock.format(time)}</time>}
+                <span key={townCard.town.id} className="town-summary block">
+                  <span className="block font-heading text-xl leading-tight font-semibold">
+                    {townCard.town.name}
+                  </span>
+                  <span className="block text-[13px] leading-snug text-muted-foreground first-letter:uppercase">
+                    {category ? t("Воздух", "Паветра") + " · " + category.label : text.card.noData}
+                    {time && <time dateTime={time.toISOString()}> · {clock.format(time)}</time>}
+                  </span>
+                  {reading?.pm2_5 != null && reading.pm10 != null && (
+                    <span className="block text-xs leading-4 tabular-nums">
+                      PM2.5 {formatNumber(reading.pm2_5, 1)} · PM10 {formatNumber(reading.pm10, 1)}{" "}
+                      {air.chart.unit}
+                    </span>
+                  )}
                 </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -115,6 +136,7 @@ export function MobileMapSummary({ townCard, overview }: Props) {
         <SheetTrigger asChild>
           <button
             type="button"
+            onClick={() => track("region-details")}
             className="flex min-h-11 w-full touch-manipulation items-center gap-3 border-(--rule) text-left text-[13px] active:bg-muted max-md:border-t md:border-l md:pl-4"
           >
             <span className="flex-1">{measured.length ? text.regionAir : text.overview.title}</span>

@@ -1,6 +1,7 @@
 import { t } from "@/lib/locale"
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
-import { useLayoutEffect } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
+import { track } from "@/api/track"
 import { Outlet, ScrollRestoration, useLocation, useNavigationType, type Location } from "react-router"
 import { SiteFooter } from "@/components/layout/SiteFooter"
 import { SiteHeader } from "@/components/layout/SiteHeader"
@@ -29,6 +30,13 @@ function InstantScrollRestoration() {
 }
 
 export function RootLayout() {
+  const { pathname } = useLocation()
+  const previous = useRef<string | null>(null)
+  useEffect(() => {
+    if (previous.current === pathname) return
+    previous.current = pathname
+    track()
+  }, [pathname])
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domAnimation} strict>

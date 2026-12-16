@@ -1,4 +1,7 @@
 import { useState } from "react"
+import { Link } from "react-router"
+import { ChartNoAxesColumn } from "lucide-react"
+import { t } from "@/lib/locale"
 import { useAuth } from "@/api/auth"
 import type { ReportsCategoryOptions, ReportsStatusOptions } from "@/api/pocketbase-types"
 import { useReports, useReportsRealtime } from "@/api/reports"
@@ -14,12 +17,20 @@ const statuses = Object.keys(statusLabels) as ReportsStatusOptions[]
 
 export function ModerationPage() {
   useDocumentTitle(text.title)
-  const { isModerator } = useAuth()
+  const { isModerator, isAdmin } = useAuth()
   return (
     <Container className="py-10 md:py-16">
       <h1 className="font-heading text-[clamp(32px,4vw,48px)] leading-[1.05] font-semibold tracking-[-0.03em]">
         {text.title}
       </h1>
+      {isAdmin && (
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/admin/analytics">
+            <ChartNoAxesColumn />
+            {t("Аналитика сайта", "Аналітыка сайта")}
+          </Link>
+        </Button>
+      )}
       {isModerator ? <ModerationQueue /> : <p className="mt-4 text-muted-foreground">{text.forbidden}</p>}
     </Container>
   )

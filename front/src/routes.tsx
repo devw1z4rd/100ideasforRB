@@ -15,6 +15,12 @@ const page = (title: string, load: () => Promise<{ Component: ComponentType }>):
 
 const accountPages: RouteObject[] = [
   {
+    path: "admin/analytics",
+    ...page(t("Аналитика", "Аналітыка"), () =>
+      import("@/pages/AnalyticsPage").then((m) => ({ Component: m.AnalyticsPage })),
+    ),
+  },
+  {
     path: "reports",
     ...page(t("Обращения", "Звароты"), () =>
       import("@/pages/ReportsPages").then((m) => ({ Component: m.ReportsPage })),

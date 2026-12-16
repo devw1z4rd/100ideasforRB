@@ -13,6 +13,29 @@
 		max_size 45MB
 	}
 
+	# Only forward same-origin events. Keep Umami's UI and management API private.
+	@collector {
+		path /metrics/send
+		method POST
+		header Origin https://{$SITE_ADDRESS:localhost}
+	}
+	handle @collector {
+		request_body {
+			max_size 16KB
+		}
+		rewrite * /api/send
+		reverse_proxy 127.0.0.1:3099 {
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Referer
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	@metrics path /metrics/*
+	handle @metrics {
+		respond 404
+	}
+
 	@backend path /api/* /_/*
 	handle @backend {
 		encode zstd gzip

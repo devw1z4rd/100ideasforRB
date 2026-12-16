@@ -133,6 +133,22 @@ html body[data-scroll-locked] {
     display: none;
   }
 }
+.town-label[data-compact] .town-comparison,
+.town-label:not([data-compact]) .town-delta {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .town-label > span,
+  .town-summary {
+    animation: town-selection 220ms ease-out;
+  }
+}
+@keyframes town-selection {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}
 .eco-map .maplibregl-canvas-container {
   isolation: isolate;
 }

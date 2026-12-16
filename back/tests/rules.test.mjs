@@ -69,6 +69,23 @@ after(async () => {
   }
 });
 
+describe("analytics", () => {
+  test("only site admins may request Umami aggregates", async () => {
+    const url = "/api/eco/analytics?days=7";
+    assert.equal((await call(null, "GET", url)).status, 401);
+    for (const token of [tok.author, tok.moder]) {
+      assert.equal((await call(token, "GET", url)).status, 403);
+    }
+    assert.equal((await call(tok.admin, "GET", "/api/eco/analytics?days=90")).status, 400);
+    const result = await call(tok.admin, "GET", url);
+    if (result.status === 503) assert.equal(result.data.error, "not_configured");
+    else {
+      assert.equal(result.status, 200);
+      assert.ok(Array.isArray(result.data.viewsByTime));
+    }
+  });
+});
+
 describe("users", () => {
   test("регистрация получает роль user, выбрать другую нельзя", async () => {
     const me = await must(tok.author, "GET", `/api/collections/users/records/${ids.author}`);

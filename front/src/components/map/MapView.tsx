@@ -21,7 +21,7 @@ import type { Section as WaterSection } from "@/lib/water"
 import { water as waterText } from "@/content/water"
 import { aqiCategory } from "@/lib/aqi"
 import { mergeEnclaves } from "@/lib/geo"
-import { locale } from "@/lib/locale"
+import { locale, t } from "@/lib/locale"
 import { scaleBar, snapToLines } from "@/lib/mapGeo"
 import { cn } from "@/lib/utils"
 import { ReportIcon } from "./ReportIcon"
@@ -46,6 +46,7 @@ type Props = {
   towns: readonly MapTown[]
   selectedId: string | null
   onSelectTown: (id: string) => void
+  aqiDelta: number | null
   districts: readonly DistrictWithGeometry[]
   districtTown: ReadonlyMap<string, string>
   oblast: GeoCollection<OblastFeature> | undefined
@@ -71,6 +72,7 @@ function readColors() {
     bg: v("--map-bg"),
     land: v("--map-land"),
     outline: v("--map-outline"),
+    focus: v("--focus"),
     district: v("--map-district"),
     river: v("--map-river"),
     borderCountry: v("--map-border-country"),
@@ -274,6 +276,7 @@ function MapView({
   towns,
   selectedId,
   onSelectTown,
+  aqiDelta,
   districts,
   districtTown,
   oblast,
@@ -785,12 +788,13 @@ function MapView({
   )
 
   const labelRef = useRef<HTMLSpanElement>(null)
+  const selectedTown = !shown.labels && towns.find((town) => town.id === selectedId)
   useLayoutEffect(() => {
     const label = labelRef.current
     const root = rootRef.current
     const map = mapRef.current?.getMap()
     if (map && label && root) return watchTownLabel(map, root, label)
-  }, [mapInstance, townMarkers, restMarkers])
+  }, [mapInstance, townMarkers, restMarkers, aqiDelta])
 
   return (
     <div
@@ -969,6 +973,14 @@ function MapView({
               "line-opacity-transition": { duration: 900, delay: 0 },
             }}
           />
+          {aqiDelta != null && selectedDistrict && (
+            <Layer
+              id="picked-district"
+              type="line"
+              filter={["==", ["get", "id"], selectedDistrict]}
+              paint={{ "line-color": colors.focus, "line-width": 1.5, "line-opacity": 0.85 }}
+            />
+          )}
           <Layer
             id="district-line-zoomed"
             type="line"
@@ -1086,13 +1098,31 @@ function MapView({
         )}
       </MapGL>
 
-      {!shown.labels && selectedId && (
+      {selectedTown && (
         <span
           ref={labelRef}
-          aria-hidden="true"
-          className="pointer-events-none invisible absolute top-0 left-0 rounded-md bg-background/90 px-1.5 py-0.5 text-[13px] font-semibold whitespace-nowrap"
+          role="status"
+          className="town-label pointer-events-none invisible absolute top-0 left-0 w-max text-[13px] font-semibold whitespace-nowrap transition-none"
         >
-          {towns.find((town) => town.id === selectedId)?.name}
+          <span key={selectedTown.id} className="block rounded-lg bg-background/95 px-1.5 py-0.5 text-center shadow-sm">
+            {aqiDelta == null ? selectedTown.name : (
+              <>
+                <span className="town-comparison block text-xs">
+                  {aqiDelta === 0 ? "AQI" : "AQI на " + Math.abs(aqiDelta)}
+                  <span className="block font-normal">
+                    {aqiDelta === 0 ? t("как в среднем", "як у сярэднім")
+                      : aqiDelta < 0 ? t("ниже среднего", "ніжэй сярэдняга")
+                      : t("выше среднего", "вышэй сярэдняга")}
+                  </span>
+                </span>
+                <span className="town-delta text-xs">
+                  {aqiDelta === 0 ? t("Средний AQI", "Сярэдні AQI") : (
+                    <>{aqiDelta > 0 ? "+" : ""}{aqiDelta} {t("к среднему", "да сярэдняга")}</>
+                  )}
+                </span>
+              </>
+            )}
+          </span>
         </span>
       )}
 

@@ -5,6 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useAirDaily, useLatestAir } from "@/api/air"
 import { useBorders, useOblast, useRivers } from "@/api/geo"
 import { parsePbDate } from "@/api/dates"
+import { track } from "@/api/track"
 import { usePlaces } from "@/api/places"
 import { useAirPoints, useDistrictGeometry } from "@/api/reference"
 import { useReports, useReportsRealtime } from "@/api/reports"
@@ -62,6 +63,17 @@ export function MapSection(section: Props) {
   const daily = useAirDaily(current.from, current.to)
 
   const [selectedId, select] = useSelectedTown(points.data)
+  const [picked, setPicked] = useState<string | null>(null)
+  const pickTown = useCallback(
+    (id: string) => {
+      const point = points.data?.find((p) => p.id === id)
+      if (point) track(`town:${point.name}`)
+      setPicked(id)
+      select(id)
+    },
+    [select, points.data],
+  )
+  const showReading = !desktop && picked !== null && picked === selectedId
   const shown = useMemo(
     () => ({ air: true, reports: true, rivers: true, labels: desktop, districts: true }),
     [desktop],
@@ -173,6 +185,19 @@ export function MapSection(section: Props) {
   )
 
   const town = towns.find((t) => t.id === selectedId)
+  const reading = town && latest.data?.get(town.id)
+  const peers =
+    showReading && reading?.ts
+      ? towns.flatMap((city) =>
+          latest.data?.get(city.id)?.ts === reading.ts && city.aqi != null && city.aqi >= 0
+            ? [Math.round(city.aqi)]
+            : [],
+        )
+      : []
+  const aqiDelta =
+    town?.aqi != null && town.aqi >= 0 && peers.length > 1
+      ? Math.round(town.aqi) - Math.round(peers.reduce((sum, n) => sum + n, 0) / peers.length)
+      : null
   const { from, to } = current
   const townDays = useMemo(
     () => (daily.data && town ? pointDays(daily.data, town.id, "pm2_5", daysBetween(from, to)) : []),
@@ -201,10 +226,10 @@ export function MapSection(section: Props) {
     town,
     sourceName: points.data?.find((p) => p.id === town.id)?.name ?? town.name,
     districtName: townDistrict(town),
-    reading: latest.data?.get(town.id),
+    reading,
     days: townDays,
   }
-  const overview = { towns, selectedId, onSelect: select, reportsOpen, reportsResolved }
+  const overview = { towns, selectedId, onSelect: pickTown, reportsOpen, reportsResolved }
 
   const mapLoading = !previewGone && (!(ready && mapLoaded) || preview) && (
     <div
@@ -253,7 +278,8 @@ export function MapSection(section: Props) {
               <MapView
                 towns={towns}
                 selectedId={selectedId}
-                onSelectTown={select}
+                onSelectTown={pickTown}
+                aqiDelta={aqiDelta}
                 districts={districts.data!}
                 districtTown={districtTown}
                 oblast={oblast.data}
@@ -289,7 +315,7 @@ export function MapSection(section: Props) {
             </m.div>
           </>
         ) : (
-          <MobileMapSummary townCard={townCard} overview={overview} />
+          <MobileMapSummary townCard={townCard} overview={overview} showReading={showReading} />
         )}
       </div>
     </HomeSectionShell>
