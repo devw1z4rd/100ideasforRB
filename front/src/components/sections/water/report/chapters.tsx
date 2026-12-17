@@ -1,5 +1,13 @@
 import { t } from "@/lib/locale"
-import { ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, ChevronDown } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { PageTip } from "./static"
 import { indicators, months, water as text } from "@/content/water"
 import { formatNumber } from "@/lib/format"
@@ -38,14 +46,14 @@ export type ReportData = {
   temperature: readonly Reading[]
 }
 
-export function SummaryPage({ data }: { data: ReportData }) {
+export function SummaryPage({ data, mobile }: { data: ReportData; mobile: boolean }) {
   const worst = data.exceedances[0]
   const withIssues = data.sections.filter((s) => s.worst > 1).length
   const rivers = new Set(data.exceedances.map((e) => e.river)).size
   const warmest = Math.max(0, ...data.temperature.map((t) => t.value ?? 0))
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex flex-col lg:h-full">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
         <Stat value={String(withIssues)} caption={r.summary.sections(withIssues)} />
         {worst && (
@@ -65,7 +73,12 @@ export function SummaryPage({ data }: { data: ReportData }) {
           />
         )}
       </dl>
-      <RiversArt sections={data.sections} tone="paper" interactive className="mt-4 min-h-0 w-full flex-1" />
+      <RiversArt
+        sections={data.sections}
+        tone="paper"
+        interaction={mobile ? "tap" : "tooltip"}
+        className="mt-4 min-h-0 w-full lg:flex-1"
+      />
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
         <LegendDot color="var(--level-elevated)" label={r.summary.mapLegend.elevated} />
         <LegendDot color="var(--level-high)" label={r.summary.mapLegend.high} />
@@ -81,7 +94,7 @@ function Stat({ value, caption, danger = false }: { value: string; caption: stri
       <dt className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{caption}</dt>
       <dd
         className={cn(
-          "font-heading text-[44px] leading-none font-semibold tracking-[-0.04em] tabular-nums",
+          "font-heading text-[36px] leading-none font-semibold tracking-[-0.04em] tabular-nums sm:text-[44px]",
           danger && "text-destructive",
         )}
       >
@@ -101,6 +114,68 @@ function LegendDot({ color, label, small = false }: { color: string; label: stri
       />
       {label}
     </li>
+  )
+}
+
+function readingDetail(e: Exceedance) {
+  const detail = text.plot.value(
+    fmt(e.value!),
+    e.unit ?? "",
+    e.norm_type === "min" ? t("не меньше", "не менш") : t("не больше", "не больш"),
+    fmt(e.norm!),
+    months[e.month - 1],
+  )
+  return e.note ? `${detail}. ${e.note.charAt(0).toUpperCase()}${e.note.slice(1)}` : detail
+}
+
+export function ExceedancesList({
+  items,
+  rivers,
+  value,
+  onChange,
+}: {
+  items: readonly Exceedance[]
+  rivers: readonly string[]
+  value: string | null
+  onChange: (river: string | null) => void
+}) {
+  return (
+    <>
+      <Select value={value ?? "all"} onValueChange={(river) => onChange(river === "all" ? null : river)}>
+        <SelectTrigger
+          aria-label={t("Река", "Рака")}
+          className="flex h-11 w-full cursor-pointer items-center justify-between rounded-lg border border-input bg-background px-3 text-base"
+        >
+          <SelectValue />
+          <ChevronDown aria-hidden="true" className="size-4" />
+        </SelectTrigger>
+        <SelectContent collisionPadding={12}>
+          {[null, ...rivers].map((river) => (
+            <SelectItem key={river ?? "all"} value={river ?? "all"} className="min-h-11 text-[15px]">
+              <SelectItemText>{river ?? text.plot.all}</SelectItemText>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <ul className="mt-2 divide-y divide-book-edge">
+        {items.map((e) => (
+          <li key={`${e.post}-${e.indicator}-${e.month}`} className="py-4">
+            <div className="flex items-baseline justify-between gap-2 font-semibold">
+              <span>
+                {e.river} · {indicators[e.indicator]?.short ?? e.indicator}
+              </span>
+              <span
+                className={cn("font-heading text-xl tabular-nums", e.ratio > 1.5 && "text-destructive-ink")}
+              >
+                ×{times(e.ratio)}
+              </span>
+            </div>
+            <p className="text-sm">{e.post}</p>
+            <p className="mt-1.5 text-sm text-fg-secondary">{readingDetail(e)}</p>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -130,19 +205,8 @@ export function ExceedancesPage({
         {items.map((e, i) => {
           const info = indicators[e.indicator]
           const high = e.ratio > 1.5
-          const detail = text.plot.value(
-            fmt(e.value!),
-            e.unit ?? "",
-            e.norm_type === "min" ? t("не меньше", "не менш") : t("не больше", "не больш"),
-            fmt(e.norm!),
-            months[e.month - 1],
-          )
           return (
-            <PageTip
-              key={`${e.post}-${e.indicator}-${e.month}`}
-              side="top"
-              content={e.note ? `${detail}. ${e.note.charAt(0).toUpperCase()}${e.note.slice(1)}` : detail}
-            >
+            <PageTip key={`${e.post}-${e.indicator}-${e.month}`} side="top" content={readingDetail(e)}>
               <li
                 className="book-row grid grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_2.75rem] items-center gap-x-3 border-t border-border py-1"
                 style={{ animationDelay: `${i * 40}ms` }}
@@ -196,7 +260,7 @@ export function HydrologyPage({ items }: { items: readonly Reading[] }) {
       {items.map((h, i) => (
         <li
           key={`${h.river}-${h.post}-${h.period}`}
-          className="book-row grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 py-2.5 text-[13px]"
+          className="book-row grid gap-x-3 gap-y-1 py-3 text-[15px] sm:grid-cols-[4.5rem_minmax(0,1fr)] lg:py-2.5 lg:text-[13px]"
           style={{ animationDelay: `${i * 40}ms` }}
         >
           <span className="pt-px text-[12px] text-muted-foreground first-letter:uppercase">
@@ -219,8 +283,8 @@ export function TemperaturePage({ items }: { items: readonly Reading[] }) {
     <ul className="space-y-4">
       {sorted.map((t, i) => (
         <li key={`${t.post}-${t.period}`} className="book-row" style={{ animationDelay: `${i * 60}ms` }}>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="min-w-0 truncate">
+          <div className="flex items-baseline justify-between gap-3 text-sm lg:text-[13px]">
+            <span className="min-w-0 lg:truncate">
               <span className="font-medium">{t.river}</span>{" "}
               <span className="text-muted-foreground">{t.post}</span>
             </span>
@@ -263,8 +327,10 @@ export function GlossaryPage({
           .filter(([key]) => used.has(key))
           .map(([key, info], i) => (
             <div key={key} className="book-row" style={{ animationDelay: `${i * 50}ms` }}>
-              <dt className="text-[14px] font-medium">{info.label}</dt>
-              <dd className="mt-0.5 text-[13px] leading-snug text-fg-secondary">{info.hint}</dd>
+              <dt className="font-medium lg:text-[14px]">{info.label}</dt>
+              <dd className="mt-0.5 text-sm leading-normal text-fg-secondary lg:text-[13px] lg:leading-snug">
+                {info.hint}
+              </dd>
             </div>
           ))}
       </dl>

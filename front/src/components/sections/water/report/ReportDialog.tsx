@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { byIndicator, exceedances, quarterLabel, quarters, sections, type Reading } from "@/lib/water"
 import {
   ExceedancesPage,
+  ExceedancesList,
   GlossaryPage,
   HydrologyPage,
   ratioScale,
@@ -28,6 +29,7 @@ import {
 } from "./chapters"
 import { CoverFront, CoverShade, Endpaper, PageEdges, seasonStyle } from "./Cover"
 import { Leaf } from "./Leaf"
+import { MobileReader } from "./MobileReader"
 
 const r = text.report
 const ROWS_PER_PAGE = 12
@@ -78,7 +80,7 @@ export function ReportDialog({
   const data = useMemo(() => buildReport(rows, quarter), [rows, quarter])
   const [open, setOpen] = useState(true)
   const [phase, setPhase] = useState<Phase>(desktop ? "enter" : "open")
-  const [index, setIndex] = useState(0)
+  const [position, setPosition] = useState<{ chapter: ChapterKey; part?: number }>({ chapter: "summary" })
   const [turn, setTurn] = useState<{ id: number; dir: "next" | "prev"; from: number; to: number } | null>(
     null,
   )
@@ -97,7 +99,6 @@ export function ReportDialog({
   const latest = useMemo(() => quarters(rows).at(-1), [rows])
   const headingRef = useRef<HTMLHeadingElement>(null)
   const bookRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
 
   const rivers = [...new Set(data.exceedances.map((e) => e.river))]
   const shown = river ? data.exceedances.filter((e) => e.river === river) : data.exceedances
@@ -105,17 +106,19 @@ export function ReportDialog({
   const riverWater = data.hydrology.filter((h) => !h.section)
   const townLevels = data.hydrology.filter((h) => h.section)
   const used = new Set(data.exceedances.map((e) => e.indicator))
-  const parts = Math.max(1, Math.ceil(shown.length / ROWS_PER_PAGE))
+  const parts = desktop ? Math.max(1, Math.ceil(shown.length / ROWS_PER_PAGE)) : 1
   const pages: Page[] = [
-    { chapter: "summary", ...r.chapters.summary, right: <SummaryPage data={data} /> },
+    { chapter: "summary", ...r.chapters.summary, right: <SummaryPage data={data} mobile={!desktop} /> },
     ...(data.exceedances.length
       ? Array.from({ length: parts }, (_, k): Page => ({
           chapter: "exceedances",
           ...r.chapters.exceedances,
           part: parts > 1 ? { n: k + 1, total: parts } : undefined,
-          left: <RiverChips rivers={rivers} value={river} onChange={setRiver} />,
-          right: (
+          left: desktop && <RiverChips rivers={rivers} value={river} onChange={setRiver} />,
+          right: desktop ? (
             <ExceedancesPage items={shown.slice(k * ROWS_PER_PAGE, (k + 1) * ROWS_PER_PAGE)} scale={scale} />
+          ) : (
+            <ExceedancesList items={shown} rivers={rivers} value={river} onChange={setRiver} />
           ),
         }))
       : []),
@@ -146,7 +149,12 @@ export function ReportDialog({
       right: <GlossaryPage label={data.label} sourceUrl={data.sourceUrl} used={used} />,
     },
   ]
-  const at = Math.min(index, pages.length - 1)
+  // Keep the chapter when rotating across the breakpoint or filtering a multi-part chapter.
+  const first = Math.max(
+    0,
+    pages.findIndex((p) => p.chapter === position.chapter),
+  )
+  const at = first + Math.min(position.part ?? 1, pages[first].part?.total ?? 1) - 1
   const toc = pages.flatMap((p, i) =>
     pages.findIndex((q) => q.chapter === p.chapter) === i ? [{ ...p, at: i }] : [],
   )
@@ -159,8 +167,8 @@ export function ReportDialog({
       if (turn) return
       setTurned(true)
       setTurn({ id: Date.now(), dir: to > at ? "next" : "prev", from: at, to })
-    } else contentRef.current?.scrollTo({ top: 0, behavior: "smooth" })
-    setIndex(to)
+    }
+    setPosition({ chapter: pages[to].chapter, part: pages[to].part?.n })
   }
 
   const finish = useCallback(() => {
@@ -209,11 +217,11 @@ export function ReportDialog({
     return () => clearTimeout(t)
   }, [phase, finish, land])
   useEffect(() => {
-    if (phase === "open") headingRef.current?.focus({ preventScroll: true })
-  }, [phase])
+    if (desktop && phase === "open") headingRef.current?.focus({ preventScroll: true })
+  }, [desktop, phase])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (phase !== "open") return
+    if (phase !== "open" || !e.currentTarget.contains(e.target as Node)) return
     if (e.key === "ArrowRight") go(at + 1)
     else if (e.key === "ArrowLeft") go(at - 1)
     else return
@@ -225,26 +233,17 @@ export function ReportDialog({
       turning={
         real && turn && pages[clamp(turn.from)].chapter !== pages[clamp(turn.to)].chapter ? turn : null
       }
-      visible={!desktop || phase === "open"}
+      visible={phase === "open"}
       page={pages[i]}
       toc={toc}
       chapterNo={chapterOf(pages[i])}
       label={data.label}
       headingRef={real ? headingRef : undefined}
-      animate={!desktop}
       onGo={go}
     />
   )
   const rightPage = (i: number) => (
-    <RightPage
-      page={pages[i]}
-      at={i}
-      total={pages.length}
-      animate={!desktop}
-      still={turned}
-      onGo={go}
-      onClose={requestClose}
-    />
+    <RightPage page={pages[i]} at={i} total={pages.length} still={turned} onGo={go} onClose={requestClose} />
   )
   // Like a real book: going forward, the old left page stays until the leaf lands on it, and the new right
   // page is already under the leaf; backwards is mirrored. The leaf lands on an identical page, so its
@@ -294,11 +293,11 @@ export function ReportDialog({
           )}
         />
         <DialogPrimitive.Content
-          ref={contentRef}
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
             e.preventDefault()
-            bookRef.current?.focus({ preventScroll: true })
+            const target = desktop ? bookRef.current : headingRef.current
+            target?.focus({ preventScroll: true })
           }}
           // WaterShelf returns focus to the shelf book once it's visible again (a hidden element can't take
           // focus).
@@ -312,23 +311,10 @@ export function ReportDialog({
           style={seasonStyle(quarter)}
           className={cn(
             "fixed inset-0 z-50 outline-none",
-            desktop ? "grid place-items-center overflow-hidden" : "overflow-y-auto px-3 py-4 sm:px-6 sm:py-8",
+            desktop ? "grid place-items-center overflow-hidden" : "flex flex-col bg-book-paper",
           )}
         >
           <DialogPrimitive.Title className="sr-only">{r.dialogTitle(data.label)}</DialogPrimitive.Title>
-
-          {!desktop && (
-            <div className="pointer-events-none sticky top-0 z-20 flex h-0 justify-end">
-              <button
-                type="button"
-                aria-label={r.close}
-                onClick={requestClose}
-                className="pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-md focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <X aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-          )}
 
           {desktop ? (
             <div
@@ -440,14 +426,14 @@ export function ReportDialog({
               </div>
             </div>
           ) : (
-            <div
-              ref={bookRef}
-              tabIndex={-1}
-              className="book-open-in mx-auto max-w-xl overflow-hidden rounded-xl shadow-[0_24px_60px_-24px_var(--book-shadow)] outline-none"
-            >
-              {left}
-              <div className="bg-book-paper">{right}</div>
-            </div>
+            <MobileReader
+              label={data.label}
+              pages={pages}
+              at={at}
+              headingRef={headingRef}
+              onGo={go}
+              onClose={requestClose}
+            />
           )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -478,7 +464,6 @@ function LeftPage({
   chapterNo,
   label,
   headingRef,
-  animate,
   onGo,
 }: {
   turning: { id: number; dir: "next" | "prev" } | null
@@ -488,7 +473,6 @@ function LeftPage({
   chapterNo: number
   label: string
   headingRef?: RefObject<HTMLHeadingElement | null>
-  animate: boolean
   onGo: (to: number) => void
 }) {
   const isStatic = useContext(StaticPage)
@@ -514,7 +498,7 @@ function LeftPage({
           {text.quality.title} · {label}
         </p>
 
-        <div key={page.chapter} className={cn("relative mt-6 lg:mt-10", animate && "book-fade-in")}>
+        <div key={page.chapter} className="relative mt-10">
           <p className="flex items-center gap-2.5 text-[13px] text-book-cover-muted">
             {r.chapterShort}
             <span className="grid size-7 place-items-center rounded-full bg-book-cover-ink font-heading text-[14px] font-semibold text-book-cover tabular-nums">
@@ -573,7 +557,6 @@ function RightPage({
   page,
   at,
   total,
-  animate,
   still,
   onGo,
   onClose,
@@ -581,7 +564,6 @@ function RightPage({
   page: Page
   at: number
   total: number
-  animate: boolean
   still: boolean
   onGo: (to: number) => void
   onClose: () => void
@@ -606,7 +588,6 @@ function RightPage({
         key={`${page.chapter}-${page.part?.n ?? 1}`}
         className={cn(
           "mt-3 min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto pr-1",
-          animate && "book-page-in",
           still && "book-static",
         )}
       >

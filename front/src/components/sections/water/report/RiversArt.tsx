@@ -1,5 +1,5 @@
 import { isBelarusian } from "@/lib/locale"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { useOblast, useRivers, type GeoCollection, type LineFeature } from "@/api/geo"
 import { PageTip } from "./static"
 import { water as text } from "@/content/water"
@@ -50,17 +50,18 @@ function getArt(geometry: PolygonGeometry, rivers: GeoCollection<LineFeature>): 
 export function RiversArt({
   sections,
   tone,
-  interactive = false,
+  interaction,
   className,
 }: {
   sections: readonly Section[]
   tone: "cover" | "paper"
-  interactive?: boolean
+  interaction?: "tap" | "tooltip"
   className?: string
 }) {
   const oblast = useOblast()
   const rivers = useRivers()
   const clipId = useId()
+  const [selected, setSelected] = useState<Section | null>(null)
   const geometry = oblast.data?.features[0]?.geometry as PolygonGeometry | undefined
 
   const art = geometry && rivers.data ? getArt(geometry, rivers.data) : null
@@ -71,11 +72,18 @@ export function RiversArt({
   const dotColor = (worst: number) =>
     worst > 1.5 ? "var(--level-high)" : worst > 1 ? "var(--level-elevated)" : undefined
 
-  return (
+  const describe = (s: Section) =>
+    s.worst > 1
+      ? isBelarusian
+        ? `${s.name} — да ${formatNumber(s.worst, 1)}× горш за нарматыў`
+        : `${s.name} — до ${formatNumber(s.worst, 1)}× хуже норматива`
+      : `${s.name} — ${text.report.summary.mapLegend.none}`
+
+  const map = (
     <svg
       viewBox={`-6 -6 ${projection.width + 12} ${projection.height + 12}`}
       className={className}
-      aria-hidden={!interactive || undefined}
+      aria-hidden={!interaction || undefined}
     >
       <defs>
         <clipPath id={clipId}>
@@ -113,22 +121,35 @@ export function RiversArt({
             fill={color ?? (cover ? "var(--book-cover-muted)" : "var(--muted-foreground)")}
             stroke={cover ? "var(--book-cover)" : "var(--book-paper)"}
             strokeWidth={2}
-            className={cn(interactive && "cursor-default outline-none")}
-            tabIndex={interactive ? 0 : undefined}
+            className={cn(interaction === "tooltip" && "cursor-default outline-none")}
+            tabIndex={interaction === "tooltip" ? 0 : undefined}
           />
         )
-        return interactive ? (
-          <PageTip
-            key={s.name}
-            side="top"
-            content={
-              s.worst > 1
-                ? isBelarusian
-                  ? `${s.name} — да ${formatNumber(s.worst, 1)}× горш за нарматыў`
-                  : `${s.name} — до ${formatNumber(s.worst, 1)}× хуже норматива`
-                : `${s.name} — ${text.report.summary.mapLegend.none}`
-            }
-          >
+        if (interaction === "tap")
+          return (
+            <g
+              key={s.name}
+              role="button"
+              tabIndex={0}
+              aria-label={describe(s)}
+              aria-pressed={selected === s}
+              className="cursor-pointer"
+              onClick={() => setSelected(s)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return
+                e.preventDefault()
+                setSelected(s)
+              }}
+            >
+              <circle cx={x} cy={y} r={16} fill="transparent" />
+              {selected === s && (
+                <circle cx={x} cy={y} r={10} stroke="var(--foreground)" strokeWidth={2} fill="none" />
+              )}
+              {dot}
+            </g>
+          )
+        return interaction === "tooltip" ? (
+          <PageTip key={s.name} side="top" content={describe(s)}>
             {dot}
           </PageTip>
         ) : (
@@ -136,5 +157,17 @@ export function RiversArt({
         )
       })}
     </svg>
+  )
+  if (interaction !== "tap" || !sections.length) return map
+  return (
+    <>
+      <p
+        className="mt-4 border-t border-book-edge pt-3 text-center text-sm text-fg-secondary"
+        aria-live="polite"
+      >
+        {selected ? describe(selected) : text.report.summary.selectPoint}
+      </p>
+      {map}
+    </>
   )
 }
