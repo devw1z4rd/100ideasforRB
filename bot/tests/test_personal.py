@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendMessage
 
-from eco_bot.personal import notify_author, personal_command
+from eco_bot.personal import notify_author, personal_command, unsubscribe
 
 
 class PersonalNotifications(IsolatedAsyncioTestCase):
@@ -29,6 +29,26 @@ class PersonalNotifications(IsolatedAsyncioTestCase):
         self.pb.telegram.return_value = {}
         await notify_author(self.bot, self.pb, self.site, "event")
         self.bot.send_message.assert_not_awaited()
+
+    async def test_guest_start_and_unsubscribe(self):
+        message = SimpleNamespace(chat=SimpleNamespace(id=42), from_user=SimpleNamespace(id=42), answer=AsyncMock())
+        cmd = SimpleNamespace(command="start", args="g_challenge")
+        await personal_command(message, cmd, self.pb, SimpleNamespace(site_url=self.site))
+        self.pb.telegram.assert_awaited_once_with("subscribe", chat="42", token="g_challenge")
+        self.assertIn("Уведомления подключены", message.answer.await_args.args[0])
+        button = message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        callback = SimpleNamespace(message=message, from_user=message.from_user, data=button.callback_data,
+                                   answer=AsyncMock())
+        await unsubscribe(callback, self.pb)
+        self.pb.telegram.assert_awaited_with("unsubscribe", chat="42", report="abcdef123456789")
+
+    async def test_guest_notification_uses_private_link(self):
+        self.pb.telegram.return_value["key"] = "guest_test_key_123"
+        await notify_author(self.bot, self.pb, self.site, "event")
+        sent = self.bot.send_message.await_args
+        self.assertIn("/reports/abcdef123456789?key=guest_test_key_123", sent.args[1])
+        self.assertTrue(sent.kwargs["protect_content"])
+        self.assertTrue(sent.kwargs["link_preview_options"].is_disabled)
 
     async def test_blocked(self):
         self.bot.send_message.side_effect = TelegramForbiddenError(

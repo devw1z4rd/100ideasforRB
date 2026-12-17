@@ -74,7 +74,7 @@ describe("Telegram", () => {
 
   test("гость не может подключить Telegram, модератор не получает адресата", async () => {
     assert.equal((await post(null, "connect")).status, 401);
-    for (const action of ["recipient", "claim", "stop"]) {
+    for (const action of ["recipient", "claim", "stop", "subscribe", "unsubscribe"]) {
       assert.equal((await post(tok.moder, action)).status, 403);
     }
   });
@@ -121,6 +121,45 @@ describe("Telegram", () => {
     await post(bot, "stop", { chat });
     assert.deepEqual((await post(bot, "recipient", { event })).data, {});
     assert.equal((await post(tok.author, "status")).data.linked, false);
+
+    const key = "test_guest_key_" + RUN;
+    const guest = await fetch(PB + reportsUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Report-Key": key },
+      body: JSON.stringify({ location: GOMEL, category: "dump", description: "Подписка без регистрации" }),
+    }).then(res => res.json());
+    assert.ok(guest.id);
+    created.push(["reports", guest.id]);
+    const path = "/api/eco/reports/" + guest.id;
+    const issue = secret => fetch(PB + path + "/telegram", { method: "POST", headers: { "X-Report-Key": secret } });
+    const status = async () => (await must(null, "GET", path + "?key=" + key)).telegram;
+    assert.equal(await status(), "available");
+    assert.equal((await issue("wrong")).status, 404);
+    const link = await (await issue(key)).json();
+    assert.ok(link.url && !link.url.includes(key));
+    const args = { chat, token: new URL(link.url).searchParams.get("start") };
+    assert.equal((await post(bot, "subscribe", args)).data.report, guest.id);
+    assert.equal((await post(bot, "subscribe", args)).status, 409);
+    assert.equal(await status(), "subscribed");
+    assert.equal((await issue(key)).status, 409);
+    await must(tok.moder, "PATCH", reportsUrl + "/" + guest.id, { status: "accepted" });
+    assert.equal((await issue("")).status, 404);
+    const accepted = (await must(tok.moder, "GET", eventsOf(guest.id))).items.find(e => e.to_status === "accepted");
+    const recipient = await post(bot, "recipient", { event: accepted.id });
+    assert.equal(recipient.data.key, key);
+    assert.equal(recipient.data.chat, chat);
+    await post(bot, "unsubscribe", { chat: "123", report: guest.id });
+    assert.equal(await status(), "subscribed");
+    await post(bot, "unsubscribe", { chat, report: guest.id });
+    assert.equal(await status(), "available");
+    assert.equal((await post(bot, "subscribe", args)).status, 409);
+    assert.deepEqual((await post(bot, "recipient", { event: accepted.id })).data, {});
+    const renewed = await (await issue(key)).json();
+    const token = new URL(renewed.url).searchParams.get("start");
+    assert.equal((await post(bot, "subscribe", { chat, token })).status, 200);
+    assert.deepEqual((await post(bot, "recipient", { event: accepted.id })).data, {});
+    assert.equal((await post(bot, "stop", { chat })).status, 200);
+    assert.equal(await status(), "available");
   });
 });
 

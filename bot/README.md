@@ -9,7 +9,11 @@ Apply the PocketBase migrations and set two environment variables on the **Pocke
 
 Run the existing bot once in normal mode. In `/me`, select «Подключить», open the bot in a private chat, press Start, then confirm the displayed Telegram account on the website. Links expire after five minutes or a PocketBase restart. The profile hides the connection option when configuration is absent.
 
-Only status changes after confirmation for reports owned by the account trigger messages. Anonymous reports are excluded. Disconnect in the profile or send `/stop` privately. Blocking the bot removes the binding on the next failed delivery. An independent cursor in `.state.json` tracks personal notifications.
+Profile notifications cover status changes after confirmation for reports owned by the account. Disconnect in the profile to stop these notifications.
+
+Guests can subscribe from a report's private link. The website verifies the report key before issuing a single-use Telegram link valid for five minutes. Start in a private chat immediately subscribes that chat to the report. One chat can follow multiple reports, with one subscriber per anonymous report. The locked `report_subscriptions` collection stores the chat ID and subscription time. Status messages contain the private report URL. Use «Отписаться от обращения» to stop updates for one report.
+
+Sending `/stop` privately disables both profile and guest subscriptions for that chat. Blocking the bot removes them on the next failed delivery. An independent cursor in `.state.json` tracks personal notifications.
 
 Run `python -m unittest discover -s tests` from `bot/`. For full integration coverage use a disposable PocketBase instance with migrations and seed data. Set `TELEGRAM_BOT_USER_ID=tgtestbot000001` and `TELEGRAM_BOT_USERNAME=EcoTest_bot` for both PocketBase and the rules test process. The test creates and removes that synthetic account.
 

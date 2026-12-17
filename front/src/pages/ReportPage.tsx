@@ -1,5 +1,5 @@
 import { isBelarusian, t } from "@/lib/locale"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, BellRing, Send } from "lucide-react"
 import { useState } from "react"
 import { Link, useLocation, useParams, useSearchParams } from "react-router"
 import { useAuth } from "@/api/auth"
@@ -7,6 +7,7 @@ import type { ReportsStatusOptions } from "@/api/pocketbase-types"
 import {
   type AutoCheck,
   useChangeReportStatus,
+  useGuestTelegram,
   useKeyedReport,
   useReport,
   useReportEvents,
@@ -72,11 +73,10 @@ export function ReportPage() {
   return (
     <Container className="py-10 md:py-16">
       <BackLink />
-      {state?.created && (
-        <div role="status" className="mt-6 rounded-xl bg-muted px-4 py-3 text-sm">
-          <p>{key ? text.createdAnonymous : text.created}</p>
-          {key && <CopyLink />}
-        </div>
+      {key && keyed.data ? (
+        <GuestUpdates key={id} id={id} accessKey={key} created={!!state?.created} telegram={keyed.data.telegram} />
+      ) : state?.created && (
+        <p role="status" className="mt-6 rounded-xl bg-muted px-4 py-3 text-sm">{text.created}</p>
       )}
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_1fr]">
@@ -176,12 +176,54 @@ export function ReportPage() {
   )
 }
 
+function GuestUpdates({ id, accessKey, created, telegram }: {
+  id: string
+  accessKey: string
+  created: boolean
+  telegram: "available" | "subscribed" | "off"
+}) {
+  const connect = useGuestTelegram(id, accessKey)
+  const subscribed = telegram === "subscribed"
+  return (
+    <section className="mt-6 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-muted p-4 text-sm">
+      <div className="min-w-0 flex-[1_1_340px]" aria-live="polite">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          {subscribed && <BellRing className="size-4 shrink-0" aria-hidden />}
+          {subscribed ? t("Уведомления подключены", "Апавяшчэнні падключаны") :
+            created ? text.createdAnonymous : t("Статус обращения", "Статус звароту")}
+        </h2>
+        <p className="mt-1 text-fg-secondary">
+          {subscribed
+            ? t("Бот сообщит о смене статуса. Отписаться можно в чате.", "Бот паведаміць пра змену статусу. Адпісацца можна ў чаце.")
+            : telegram === "available"
+              ? t("Нажмите «Старт» в боте, чтобы получать обновления без регистрации. Бот получит ваш Telegram ID.",
+                  "Націсніце «Старт» у боце, каб атрымліваць абнаўленні без рэгістрацыі. Бот атрымае ваш Telegram ID.")
+              : t("Сохраните личную ссылку, чтобы вернуться к обращению.", "Захавайце асабістую спасылку, каб вярнуцца да звароту.")}
+        </p>
+        {connect.isError && telegram === "available" && (
+          <p role="alert" className="mt-2 text-destructive">
+            {t("Не удалось открыть бота. Попробуйте ещё раз.", "Не ўдалося адкрыць бота. Паспрабуйце яшчэ раз.")}
+          </p>
+        )}
+      </div>
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        {telegram === "available" && (
+          <Button size="lg" className="h-11" disabled={connect.isPending} onClick={() => connect.mutate()}>
+            <Send aria-hidden />{t("Уведомлять в Telegram", "Паведамляць у Telegram")}
+          </Button>
+        )}
+        <CopyLink />
+      </div>
+    </section>
+  )
+}
+
 function CopyLink() {
   const [copied, setCopied] = useState(false)
   return (
     <Button
       variant="outline"
-      className="mt-3"
+      className="h-11"
       onClick={() =>
         void navigator.clipboard?.writeText(location.href).then(
           () => setCopied(true),

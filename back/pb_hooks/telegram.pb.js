@@ -10,6 +10,19 @@ cronAdd("expire_telegram_links", "*/5 * * * *", () => {
   }
 })
 
+routerAdd("POST", "/api/eco/reports/{id}/telegram", (e) => {
+  e.response.header().set("Cache-Control", "private, no-store")
+  const guest = require(`${__hooks}/lib/guestTelegram.js`)
+  const id = e.request.pathValue("id")
+  const secret = e.request.header.get("X-Report-Key")
+  const report = e.app.findRecordById("reports", id)
+  if (!secret || report.getString("author") || report.getString("access_key") !== secret) {
+    throw new NotFoundError()
+  }
+  if (guest.state(e.app, report) !== "available") return e.json(409, { error: "unavailable" })
+  return e.json(200, { url: guest.issue(e.app, report) })
+})
+
 routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
   e.response.header().set("Cache-Control", "private, no-store")
   const action = e.request.pathValue("action")
@@ -35,16 +48,25 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
     app.save(user)
   }
 
-  if (["claim", "stop", "recipient"].includes(action)) {
+  if (["claim", "stop", "recipient", "subscribe", "unsubscribe"].includes(action)) {
     if (!botId || e.auth.id !== botId || e.auth.getString("role") !== "moderator") {
       return e.json(403, { error: "forbidden" })
     }
+    const guest = require(`${__hooks}/lib/guestTelegram.js`)
     if (action === "recipient") {
       const event = e.app.findRecordById("report_events", body.event)
       const report = e.app.findRecordById("reports", event.getString("report"))
       const author = report.getString("author")
       const from = event.getString("from_status")
-      if (!author || !from || from === event.getString("to_status")) return e.json(200, {})
+      if (!from || from === event.getString("to_status")) return e.json(200, {})
+      if (!author) {
+        const sub = guest.subscription(e.app, report.id)
+        if (!sub || !report.getString("access_key") || event.getString("created") <= sub.getString("created")) {
+          return e.json(200, {})
+        }
+        return e.json(200, { chat: sub.getString("chat"), status: event.getString("to_status"),
+          report: report.id, category: report.getString("category"), key: report.getString("access_key") })
+      }
       const user = e.app.findRecordById("users", author)
       const since = user.getString("telegram_linked_at")
       if (!linked(user) || !since || event.getString("created") <= since) return e.json(200, {})
@@ -53,8 +75,18 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
     }
     const chat = body.chat
     if (typeof chat !== "string" || !/^[1-9][0-9]{0,15}$/.test(chat)) return conflict()
+    if (action === "subscribe") {
+      const result = guest.subscribe(e.app, body.token, chat)
+      return result ? e.json(200, result) : conflict()
+    }
+    if (action === "unsubscribe") {
+      if (typeof body.report !== "string" || !/^[a-z0-9]{15}$/.test(body.report)) return conflict()
+      guest.stop(e.app, chat, body.report)
+      return e.json(200, {})
+    }
     if (action === "stop") {
       e.app.runInTransaction((app) => {
+        guest.stop(app, chat)
         for (const k of store.keys()) {
           if (k.startsWith("telegram:") && pending(k.slice(9))?.chat === chat) store.remove(k)
         }

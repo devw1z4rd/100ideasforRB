@@ -21,6 +21,7 @@ export const Collections = {
 	News: "news",
 	Places: "places",
 	ReportEvents: "report_events",
+	ReportSubscriptions: "report_subscriptions",
 	Reports: "reports",
 	RiverLevels: "river_levels",
 	RiverPosts: "river_posts",
@@ -299,6 +300,13 @@ export type ReportEventsRecord = {
 	to_status: string
 }
 
+export type ReportSubscriptionsRecord = {
+	chat: string
+	created: IsoAutoDateString
+	id: string
+	report: RecordIdString
+}
+
 export const ReportsCategoryOptions = {
 	"dump": "dump",
 	"discharge": "discharge",
@@ -486,6 +494,7 @@ export type EnterprisesResponse<Texpand = unknown> = Required<EnterprisesRecord>
 export type NewsResponse<Texpand = unknown> = Required<NewsRecord> & BaseSystemFields<Texpand>
 export type PlacesResponse<Texpand = unknown> = Required<PlacesRecord> & BaseSystemFields<Texpand>
 export type ReportEventsResponse<Texpand = unknown> = Required<ReportEventsRecord> & BaseSystemFields<Texpand>
+export type ReportSubscriptionsResponse<Texpand = unknown> = Required<ReportSubscriptionsRecord> & BaseSystemFields<Texpand>
 export type ReportsResponse<Tauto_check = unknown, Texpand = unknown> = Required<ReportsRecord<Tauto_check>> & BaseSystemFields<Texpand>
 export type RiverLevelsResponse<Texpand = unknown> = Required<RiverLevelsRecord> & BaseSystemFields<Texpand>
 export type RiverPostsResponse<Texpand = unknown> = Required<RiverPostsRecord> & BaseSystemFields<Texpand>
@@ -511,6 +520,7 @@ export type CollectionRecords = {
 	news: NewsRecord
 	places: PlacesRecord
 	report_events: ReportEventsRecord
+	report_subscriptions: ReportSubscriptionsRecord
 	reports: ReportsRecord
 	river_levels: RiverLevelsRecord
 	river_posts: RiverPostsRecord
@@ -535,6 +545,7 @@ export type CollectionResponses = {
 	news: NewsResponse
 	places: PlacesResponse
 	report_events: ReportEventsResponse
+	report_subscriptions: ReportSubscriptionsResponse
 	reports: ReportsResponse
 	river_levels: RiverLevelsResponse
 	river_posts: RiverPostsResponse

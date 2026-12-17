@@ -140,6 +140,7 @@ routerAdd("GET", "/api/eco/reports/{id}", (e) => {
   const events = e.app.findRecordsByFilter("report_events", "report = {:id}", "created", 0, 0, { id })
   return e.json(200, {
     report,
+    telegram: require(`${__hooks}/lib/guestTelegram.js`).state(e.app, report),
     district: district?.getString("name") ?? "",
     districtNameBe: district?.getString("name_be") ?? "",
     events,

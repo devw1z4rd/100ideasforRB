@@ -142,6 +142,7 @@ function rememberReport(id: string, key: string) {
 async function fetchKeyed(id: string, key: string) {
   const res = await pb.send<{
     report: ReportsResponse<AutoCheck>
+    telegram?: "available" | "subscribed" | "off"
     district: string
     districtNameBe?: string
     events: ReportEventsResponse[]
@@ -152,7 +153,22 @@ async function fetchKeyed(id: string, key: string) {
       ? { district: { id: res.report.district, name: res.district, name_be: res.districtNameBe ?? "" } }
       : {},
   }
-  return { report, events: res.events }
+  return { report, events: res.events, telegram: res.telegram ?? "off" }
+}
+
+export function useGuestTelegram(id: string, key: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      pb.send<{ url: string }>(`/api/eco/reports/${encodeURIComponent(id)}/telegram`, {
+        method: "POST",
+        headers: { "X-Report-Key": key },
+        cache: "no-store",
+      }),
+    onSuccess: ({ url }) => window.location.assign(url),
+    onError: () => client.invalidateQueries({ queryKey: keyedReportQuery(id, key).queryKey }),
+    gcTime: 0,
+  })
 }
 
 const GUEST_REPORT_REFRESH_MS = 5_000

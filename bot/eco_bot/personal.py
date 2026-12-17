@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandObject
-from aiogram.types import LinkPreviewOptions, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Message
 from aiohttp import ClientError
 
 from .config import Settings
@@ -17,29 +17,62 @@ personal_router = Router()
 personal_router.message.filter(F.chat.type == "private")
 
 
+def unsubscribe_button(report_id):
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Отписаться от обращения", callback_data=f"unsubscribe:{report_id}")
+    ]])
+
+
+@personal_router.callback_query(F.message.chat.type == "private", F.data.startswith("unsubscribe:"))
+async def unsubscribe(callback: CallbackQuery, pocketbase: PocketBase):
+    if not callback.message or callback.message.chat.id != callback.from_user.id:
+        return
+    try:
+        await pocketbase.telegram("unsubscribe", chat=str(callback.from_user.id), report=callback.data.split(":")[1])
+    except (PocketBaseError, ClientError, TimeoutError):
+        await callback.answer("Не удалось отключить уведомления. Попробуйте ещё раз.", show_alert=True)
+        return
+    await callback.answer("Уведомления по этому обращению отключены.", show_alert=True)
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(reply_markup=None)
+
+
 @personal_router.message(Command("start", "help", "stop"))
 async def personal_command(message: Message, command: CommandObject, pocketbase: PocketBase, settings: Settings):
     if not message.from_user or message.from_user.id != message.chat.id:
         return
     chat = str(message.chat.id)
     profile = f"{settings.site_url}/me"
+    guest = command.command == "start" and (command.args or "").startswith("g_")
+    markup = None
     try:
         if command.command == "stop":
             await pocketbase.telegram("stop", chat=chat)
-            text = "Уведомления отключены. Подключить их снова можно в профиле."
+            text = "Все уведомления отключены. Подключить их снова можно в профиле или по личной ссылке на обращение."
+        elif guest:
+            result = await pocketbase.telegram("subscribe", chat=chat, token=command.args)
+            report_id = result["report"]
+            status = STATUS_LABELS[result["status"]]
+            category = CATEGORY_LABELS.get(result["category"], "Обращение")
+            text = (f"Уведомления подключены.\n{category} · Обращение #{report_id}\n"
+                    f"Сейчас — {status.lower()}. Я напишу, когда статус изменится.")
+            markup = unsubscribe_button(report_id)
         elif command.command == "start" and command.args:
             await pocketbase.telegram("claim", chat=chat, token=command.args, name=message.from_user.username or "")
             text = f"Вернитесь в профиль и подтвердите свой Telegram, чтобы получать изменения статуса обращений.\n{profile}"
         else:
-            text = f"Подключите уведомления об обращениях в профиле. Для отключения отправьте /stop.\n{profile}"
+            text = (f"Подключите уведомления в профиле или по личной ссылке на анонимное обращение.\n"
+                    f"Чтобы отключить все уведомления, отправьте /stop.\n{profile}")
             if message.chat.id == settings.chat_id and message.chat.id in settings.moderator_ids:
                 text += "\nКнопки под обращениями меняют их статус на сайте."
     except (PocketBaseError, ClientError, TimeoutError) as error:
         if isinstance(error, PocketBaseError) and error.status == 409:
-            text = f"Ссылка недействительна или Telegram уже подключён. Проверьте профиль и запросите новую ссылку.\n{profile}"
+            text = ("Ссылка истекла или уже использована. Проверьте подписку на странице обращения."
+                    if guest else f"Ссылка недействительна или Telegram уже подключён. Проверьте профиль и запросите новую ссылку.\n{profile}")
         else:
             text = "Не удалось связаться с сайтом. Попробуйте ещё раз позже."
-    await message.answer(text, link_preview_options=LinkPreviewOptions(is_disabled=True))
+    await message.answer(text, reply_markup=markup, protect_content=True,
+                         link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 async def notify_author(bot, pocketbase, site_url, event_id):
@@ -55,10 +88,15 @@ async def notify_author(bot, pocketbase, site_url, event_id):
     chat = recipient["chat"]
     category = CATEGORY_LABELS.get(recipient["category"], "Обращение")
     status = STATUS_LABELS[recipient["status"]]
-    link = f"{site_url}/login?{urlencode({'next': f'/reports/{report_id}'})}"
+    guest_key = recipient.get("key")
+    if guest_key:
+        link = f"{site_url}/reports/{report_id}?{urlencode({'key': guest_key})}"
+    else:
+        link = f"{site_url}/login?{urlencode({'next': f'/reports/{report_id}'})}"
     try:
         await bot.send_message(
             int(chat), f"{category} · Обращение #{report_id}\nНовый статус — {status.lower()}.\n\nПодробнее на сайте\n{link}",
+            reply_markup=unsubscribe_button(report_id) if guest_key else None,
             protect_content=True, link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     except TelegramForbiddenError:
