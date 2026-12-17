@@ -1,0 +1,59 @@
+import { Bell, BellRing } from "lucide-react"
+import { useTelegram } from "@/api/telegram"
+import { Button } from "@/components/ui/button"
+import { t } from "@/lib/locale"
+
+export function TelegramSettings({ userId }: { userId: string }) {
+  const { status, change } = useTelegram(userId)
+  const data = status.data
+  if (status.isPending || (data && !data.enabled && !data.linked)) return null
+
+  const pending = !!data?.expires
+  const linked = data?.linked
+  const url = change.data?.url
+  const Icon = linked ? BellRing : Bell
+  const description = linked
+    ? t("Бот сообщит, когда статус вашего обращения изменится.", "Бот паведаміць, калі статус вашага звароту зменіцца.")
+    : data?.name
+      ? t(`Подключить ${data.name}? Подтвердите, только если это ваш аккаунт.`, `Падключыць ${data.name}? Пацвердзіце, толькі калі гэта ваш акаўнт.`)
+      : pending && url
+        ? t("Нажмите «Старт» в боте и вернитесь сюда для подтверждения. Ссылка действует 5 минут.", "Націсніце «Старт» у боце і вярніцеся сюды для пацвярджэння. Спасылка дзейнічае 5 хвілін.")
+        : t("Получайте личные сообщения об изменении статуса ваших обращений.", "Атрымлівайце асабістыя паведамленні пра змену статусу вашых зваротаў.")
+
+  return (
+    <section className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-border p-4 md:p-5">
+      <div className="flex min-w-0 flex-[1_1_310px] gap-3">
+        <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <div className="min-w-0" aria-live="polite">
+          <h2 className="font-medium">{linked
+            ? t("Telegram подключён", "Telegram падключаны")
+            : t("Уведомления в Telegram", "Апавяшчэнні ў Telegram")}</h2>
+          <p className="mt-1 text-sm break-words text-muted-foreground">
+            {data ? description : t("Не удалось загрузить настройки.", "Не ўдалося загрузіць налады.")}
+          </p>
+          {change.isError && <p role="alert" className="mt-2 text-sm text-destructive">
+            {t("Не удалось изменить настройки. Попробуйте ещё раз.", "Не ўдалося змяніць налады. Паспрабуйце яшчэ раз.")}
+          </p>}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {!data ? (
+          <Button variant="outline" onClick={() => void status.refetch()}>{t("Повторить", "Паўтарыць")}</Button>
+        ) : !linked && (data.name ? (
+          <Button disabled={change.isPending} onClick={() => change.mutate("confirm")}>{t("Подтвердить", "Пацвердзіць")}</Button>
+        ) : pending && url ? (
+          <Button asChild><a href={url} target="_blank" rel="noopener noreferrer">{t("Открыть бота", "Адкрыць бота")}</a></Button>
+        ) : (
+          <Button disabled={change.isPending} onClick={() => change.mutate("connect")}>
+            {pending ? t("Новая ссылка", "Новая спасылка") : t("Подключить", "Падключыць")}
+          </Button>
+        ))}
+        {(linked || pending) && (
+          <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate("disconnect")}>
+            {linked ? t("Отключить", "Адключыць") : t("Отменить", "Скасаваць")}
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}

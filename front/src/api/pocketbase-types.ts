@@ -403,6 +403,7 @@ export type UsersRecord = {
 	password: string
 	role: UsersRoleOptions
 	telegram_id?: string
+	telegram_linked_at?: IsoDateString
 	tokenKey: string
 	updated: IsoAutoDateString
 	verified?: boolean

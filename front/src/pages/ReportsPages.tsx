@@ -5,6 +5,7 @@ import { deviceReports, useDeviceReports, useReports, useReportsRealtime } from 
 import { Container } from "@/components/layout/Container"
 import { parseReportCategory, ReportFilters } from "@/components/reports/ReportFilters"
 import { ReportList } from "@/components/reports/ReportBits"
+import { TelegramSettings } from "@/components/reports/TelegramSettings"
 import { Button } from "@/components/ui/button"
 import { cta } from "@/content/nav"
 import { mePage, publicStatuses, reportsPage } from "@/content/reports"
@@ -130,6 +131,7 @@ export function MePage() {
           {mePage.logout}
         </Button>
       </div>
+      <TelegramSettings key={user.id} userId={user.id} />
       <h2 className="mt-12 text-sm font-medium">{reportsPage.mine}</h2>
       <div className="mt-3">
         <ReportList reports={mine.data ?? []} empty={mine.isPending ? "Загружаем…" : reportsPage.mineEmpty} />

@@ -52,6 +52,9 @@ class PocketBase:
             await self.login()
             return await self._request(method, route, headers={"Authorization": self.token}, **options)
 
+    async def telegram(self, action, **data):
+        return await self.request("POST", f"/api/eco/telegram/{action}", json=data)
+
     async def report(self, report_id):
         return await self.request(
             "GET", f"/api/collections/reports/records/{report_id}", params={"expand": "district"}

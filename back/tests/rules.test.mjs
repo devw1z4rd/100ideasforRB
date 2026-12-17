@@ -69,6 +69,61 @@ after(async () => {
   }
 });
 
+describe("Telegram", () => {
+  const post = (who, action, body = {}) => call(who, "POST", "/api/eco/telegram/" + action, body);
+
+  test("гость не может подключить Telegram, модератор не получает адресата", async () => {
+    assert.equal((await post(null, "connect")).status, 401);
+    for (const action of ["recipient", "claim", "stop"]) {
+      assert.equal((await post(tok.moder, action)).status, 403);
+    }
+  });
+
+  // Only for an isolated test instance configured with the matching synthetic bot ID.
+  test("подтверждение, граница истории и отключение", {
+    skip: process.env.TELEGRAM_BOT_USER_ID !== "tgtestbot000001",
+  }, async () => {
+    const email = `bot-${RUN}@test.local`;
+    const password = "testpassword123";
+    const botUser = await must(su.token, "POST", "/api/collections/users/records", {
+      id: "tgtestbot000001", email, password, passwordConfirm: password, role: "moderator", name: "Test bot",
+    });
+    created.push(["users", botUser.id]);
+    const bot = await login("users", email, password);
+    const report = await must(tok.author, "POST", reportsUrl, {
+      location: GOMEL, category: "dump", description: "Проверка уведомлений Telegram",
+    });
+    created.push(["reports", report.id]);
+    async function change(status) {
+      await must(tok.moder, "PATCH", reportsUrl + "/" + report.id, { status });
+      return (await must(tok.moder, "GET", eventsOf(report.id))).items.find(e => e.to_status === status).id;
+    }
+    const old = await change("accepted");
+    const chat = "1000123456";
+    const name = "@test_user";
+    async function claim() {
+      const link = (await post(tok.author, "connect")).data.url;
+      const token = new URL(link).searchParams.get("start");
+      const args = { token, chat, name: "test_user" };
+      assert.equal((await post(bot, "claim", args)).status, 200);
+      assert.equal((await post(bot, "claim", args)).status, 409);
+      assert.equal((await post(tok.author, "status")).data.name, name);
+    }
+    await claim();
+    await post(bot, "stop", { chat });
+    assert.equal((await post(tok.author, "confirm", { name })).status, 409);
+    await claim();
+    assert.equal((await post(tok.other, "confirm", { name })).status, 409);
+    assert.equal((await post(tok.author, "confirm", { name })).status, 200);
+    assert.deepEqual((await post(bot, "recipient", { event: old })).data, {});
+    const event = await change("forwarded");
+    assert.equal((await post(bot, "recipient", { event })).data.chat, chat);
+    await post(bot, "stop", { chat });
+    assert.deepEqual((await post(bot, "recipient", { event })).data, {});
+    assert.equal((await post(tok.author, "status")).data.linked, false);
+  });
+});
+
 describe("analytics", () => {
   test("only site admins may request Umami aggregates", async () => {
     const url = "/api/eco/analytics?days=7";

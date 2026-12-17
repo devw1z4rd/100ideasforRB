@@ -31,6 +31,7 @@ class DeliveryState:
     legacy_ids: set[str]
     pending_photos: PendingPhotos | None = None
     status_cursor: tuple[str, str] | None = None
+    personal_cursor: tuple[str, str] | None = None
     cards: dict[str, ReportCard] = field(default_factory=dict)
     card_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
@@ -48,6 +49,7 @@ class DeliveryState:
             legacy_ids=set(data.get("notifiedReports", [])),
             pending_photos=PendingPhotos(**pending) if pending else None,
             status_cursor=tuple(data["status_cursor"]) if data.get("status_cursor") else (now, ""),
+            personal_cursor=tuple(data["personal_cursor"]) if data.get("personal_cursor") else (now, ""),
             cards={report_id: ReportCard(**card) for report_id, card in data.get("cards", {}).items()},
         )
 
@@ -58,6 +60,7 @@ class DeliveryState:
             "notifiedReports": sorted(self.legacy_ids),
             "pending_photos": asdict(self.pending_photos) if self.pending_photos else None,
             "status_cursor": self.status_cursor,
+            "personal_cursor": self.personal_cursor,
             "cards": {report_id: asdict(card) for report_id, card in self.cards.items()},
         }
         temporary = STATE_PATH.with_suffix(".json.tmp")

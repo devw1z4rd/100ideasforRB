@@ -18,6 +18,7 @@ from .delivery_state import DeliveryState
 from .handlers import router
 from .moderation_chat import ModerationChat
 from .notifications import forward_reports
+from .personal import notify_authors, personal_router
 from .pocketbase import PocketBase, PocketBaseError
 from .report_cards import LOOPBACK_HOSTS
 
@@ -26,6 +27,8 @@ async def main(*, setup: bool):
     settings = Settings.load(setup=setup)
     moderation_chat = ModerationChat(settings.chat_id)
     dispatcher = Dispatcher()
+    if settings.chat_id is not None:
+        dispatcher.include_router(personal_router)
     dispatcher.include_router(router)
 
     async with Bot(settings.token) as bot, ClientSession(timeout=ClientTimeout(total=10)) as session:
@@ -51,6 +54,7 @@ async def main(*, setup: bool):
         async with asyncio.TaskGroup() as tasks:
             delivery = tasks.create_task(forward_reports(bot, pocketbase, settings, moderation_chat, state)) if state else None
             sync = tasks.create_task(card_updates.poll()) if card_updates else None
+            personal = tasks.create_task(notify_authors(bot, pocketbase, settings, state)) if state else None
             try:
                 await dispatcher.start_polling(
                     bot,
@@ -62,6 +66,8 @@ async def main(*, setup: bool):
                     close_bot_session=False,
                 )
             finally:
+                if personal:
+                    personal.cancel()
                 if delivery:
                     delivery.cancel()
                 if sync:

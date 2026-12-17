@@ -1,4 +1,17 @@
-# Telegram moderation bot
+# Telegram moderation and personal notifications
+
+## Personal notifications
+
+Apply the PocketBase migrations and set two environment variables on the **PocketBase service** before restarting it.
+
+- `TELEGRAM_BOT_USER_ID` is the PocketBase `users` record ID of the dedicated moderator account used by the bot (`PB_MODERATOR_EMAIL`). Only this account can exchange challenges and look up notification recipients.
+- `TELEGRAM_BOT_USERNAME` is the public bot username without `@`. Keep the Telegram token exclusively in the bot configuration.
+
+Run the existing bot once in normal mode. In `/me`, select «Подключить», open the bot in a private chat, press Start, then confirm the displayed Telegram account on the website. Links expire after five minutes or a PocketBase restart. The profile hides the connection option when configuration is absent.
+
+Only status changes after confirmation for reports owned by the account trigger messages. Anonymous reports are excluded. Disconnect in the profile or send `/stop` privately. Blocking the bot removes the binding on the next failed delivery. An independent cursor in `.state.json` tracks personal notifications.
+
+Run `python -m unittest discover -s tests` from `bot/`. For full integration coverage use a disposable PocketBase instance with migrations and seed data. Set `TELEGRAM_BOT_USER_ID=tgtestbot000001` and `TELEGRAM_BOT_USERNAME=EcoTest_bot` for both PocketBase and the rules test process. The test creates and removes that synthetic account.
 
 The bot checks PocketBase for new report creation events every 2.5 seconds. Each notification includes the current status, category, district, description, a Yandex Maps point link, the date and time in Minsk, and access to the report. The bot uploads a single photo as a reply and groups multiple photos into one Telegram album. Buttons show the available status changes. Previously submitted reports still awaiting moderation are picked up on the first run.
 
