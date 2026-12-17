@@ -44,11 +44,21 @@ async def personal_command(message: Message, command: CommandObject, pocketbase:
     chat = str(message.chat.id)
     profile = f"{settings.site_url}/me"
     guest = command.command == "start" and (command.args or "").startswith("g_")
+    login = command.command == "start" and (command.args or "").startswith("login_")
     markup = None
     try:
         if command.command == "stop":
             await pocketbase.telegram("stop", chat=chat)
-            text = "Все уведомления отключены. Подключить их снова можно в профиле или по личной ссылке на обращение."
+            text = "Вход через Telegram и все уведомления отключены. Подключить Telegram снова можно в профиле."
+        elif login:
+            result = await pocketbase.telegram("login", chat=chat, token=command.args)
+            if result["linked"]:
+                text = (f"Код для входа на {settings.site_url}\n\n{result['code']}\n\n"
+                        "Введите его в той вкладке, где начали вход. Код действует 5 минут. "
+                        "Никому не сообщайте код. Если вы не запрашивали вход, проигнорируйте сообщение.")
+            else:
+                text = (f"Этот Telegram не привязан к аккаунту. Войдите по почте и подключите Telegram "
+                        f"в профиле.\n{profile}")
         elif guest:
             result = await pocketbase.telegram("subscribe", chat=chat, token=command.args)
             report_id = result["report"]
@@ -59,14 +69,16 @@ async def personal_command(message: Message, command: CommandObject, pocketbase:
             markup = unsubscribe_button(report_id)
         elif command.command == "start" and command.args:
             await pocketbase.telegram("claim", chat=chat, token=command.args, name=message.from_user.username or "")
-            text = f"Вернитесь в профиль и подтвердите свой Telegram, чтобы получать изменения статуса обращений.\n{profile}"
+            text = f"Подтвердите свой Telegram в профиле, чтобы входить по коду и получать уведомления.\n{profile}"
         else:
             text = (f"Подключите уведомления в профиле или по личной ссылке на анонимное обращение.\n"
                     f"Чтобы отключить все уведомления, отправьте /stop.\n{profile}")
             if message.chat.id == settings.chat_id and message.chat.id in settings.moderator_ids:
                 text += "\nКнопки под обращениями меняют их статус на сайте."
     except (PocketBaseError, ClientError, TimeoutError) as error:
-        if isinstance(error, PocketBaseError) and error.status == 409:
+        if login and isinstance(error, PocketBaseError) and error.status == 409:
+            text = "Ссылка истекла или уже использована. Запросите новый код на странице входа."
+        elif isinstance(error, PocketBaseError) and error.status == 409:
             text = ("Ссылка истекла или уже использована. Проверьте подписку на странице обращения."
                     if guest else f"Ссылка недействительна или Telegram уже подключён. Проверьте профиль и запросите новую ссылку.\n{profile}")
         else:

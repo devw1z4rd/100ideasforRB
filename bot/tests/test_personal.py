@@ -30,6 +30,22 @@ class PersonalNotifications(IsolatedAsyncioTestCase):
         await notify_author(self.bot, self.pb, self.site, "event")
         self.bot.send_message.assert_not_awaited()
 
+    async def test_login_code_only_in_own_chat(self):
+        message = SimpleNamespace(chat=SimpleNamespace(id=-100), from_user=SimpleNamespace(id=42), answer=AsyncMock())
+        cmd = SimpleNamespace(command="start", args="login_test")
+        settings = SimpleNamespace(site_url=self.site)
+        self.pb.telegram.return_value = {"linked": True, "code": "001234"}
+        await personal_command(message, cmd, self.pb, settings)
+        self.pb.telegram.assert_not_awaited()
+        message.chat.id = 42
+        await personal_command(message, cmd, self.pb, settings)
+        self.pb.telegram.assert_awaited_once_with("login", chat="42", token="login_test")
+        self.assertIn("001234", message.answer.await_args.args[0])
+        self.assertTrue(message.answer.await_args.kwargs["protect_content"])
+        self.pb.telegram.return_value = {"linked": False}
+        await personal_command(message, cmd, self.pb, settings)
+        self.assertIn("не привязан", message.answer.await_args.args[0])
+
     async def test_guest_start_and_unsubscribe(self):
         message = SimpleNamespace(chat=SimpleNamespace(id=42), from_user=SimpleNamespace(id=42), answer=AsyncMock())
         cmd = SimpleNamespace(command="start", args="g_challenge")

@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react"
+import { Send } from "lucide-react"
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router"
 import { login, register, useAuth } from "@/api/auth"
+import { useTelegramLoginStart, verifyTelegramLogin } from "@/api/telegram"
+import { t } from "@/lib/locale"
 import { errorStatus, fieldError } from "@/api/reports"
 import { Container } from "@/components/layout/Container"
 import { Button } from "@/components/ui/button"
@@ -17,7 +20,8 @@ export function LoginPage() {
   const { user } = useAuth()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const asked = params.get("next")?.startsWith("/") ? params.get("next")! : null
+  const next = params.get("next")
+  const asked = next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : null
   const home = (role?: string) => asked ?? (role === "moderator" || role === "admin" ? "/moderation" : "/me")
 
   const [email, setEmail] = useState("")
@@ -77,7 +81,7 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-        <p className="mt-6 text-sm text-fg-secondary">{text.lead}</p>
+        {mode === "login" ? <TelegramLogin disabled={busy} /> : <p className="mt-6 text-sm text-fg-secondary">{text.lead}</p>}
 
         <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
           {mode === "register" && (
@@ -135,5 +139,76 @@ export function LoginPage() {
         </form>
       </div>
     </Container>
+  )
+}
+
+function TelegramLogin({ disabled }: { disabled: boolean }) {
+  const [verifier, setVerifier] = useState("")
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const start = useTelegramLoginStart(Boolean(verifier))
+  const request = start.data
+  if (!request?.enabled) return null
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError("")
+    try {
+      await verifyTelegramLogin(verifier, code)
+    } catch (err) {
+      setError(errorStatus(err) === 400
+        ? t("Код неверный или устарел. Проверьте его или запросите новый.", "Код няправільны або састарэў. Праверце яго або запытайце новы.")
+        : text.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-6">
+      {verifier ? (
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <label className="text-sm font-medium">
+            {t("Код из Telegram", "Код з Telegram")}
+            <span className="mt-1 block font-normal text-fg-secondary">
+              {t("Нажмите «Старт» в боте и введите здесь 6 цифр. Код действует 5 минут.",
+                 "Націсніце «Старт» у боце і ўвядзіце тут 6 лічбаў. Код дзейнічае 5 хвілін.")}
+            </span>
+            <input className={cn(input, "text-center text-xl tracking-[0.3em] tabular-nums")}
+              inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          </label>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <Button type="submit" className="h-11" disabled={busy || disabled || code.length !== 6}>
+            {t("Войти по коду", "Увайсці па кодзе")}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy || start.isFetching} onClick={async () => {
+            const result = await start.refetch()
+            if (result.isError) return setError(text.failed)
+            setCode("")
+            setError("")
+            setVerifier("")
+          }}>
+            {t("Запросить новую ссылку", "Запытаць новую спасылку")}
+          </Button>
+        </form>
+      ) : (
+        <>
+          <Button asChild variant="outline" className="h-11 w-full">
+            <a href={request.url} target="_blank" rel="noopener noreferrer" onClick={() => setVerifier(request.verifier)}>
+              <Send aria-hidden />{t("Войти через Telegram", "Увайсці праз Telegram")}
+            </a>
+          </Button>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            {t("Если вы уже подключили Telegram в профиле", "Калі вы ўжо падключылі Telegram у профілі")}
+          </p>
+        </>
+      )}
+      <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />{t("или по почте", "або праз пошту")}<span className="h-px flex-1 bg-border" />
+      </div>
+    </div>
   )
 }

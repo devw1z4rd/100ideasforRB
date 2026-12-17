@@ -48,7 +48,7 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
     app.save(user)
   }
 
-  if (["claim", "stop", "recipient", "subscribe", "unsubscribe"].includes(action)) {
+  if (["claim", "stop", "recipient", "subscribe", "unsubscribe", "login"].includes(action)) {
     if (!botId || e.auth.id !== botId || e.auth.getString("role") !== "moderator") {
       return e.json(403, { error: "forbidden" })
     }
@@ -75,6 +75,28 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
     }
     const chat = body.chat
     if (typeof chat !== "string" || !/^[1-9][0-9]{0,15}$/.test(chat)) return conflict()
+    if (action === "login") {
+      if (!enabled || typeof body.token !== "string" || !/^login_[a-f0-9]{48}$/.test(body.token)) return conflict()
+      const loginKey = key(body.token)
+      if (!store.has(loginKey)) return conflict()
+      const user = byChat(e.app, chat)
+      if (!user || !user.getString("telegram_linked_at") || user.id === botId) {
+        return e.json(200, { linked: false })
+      }
+      const code = $security.randomStringWithAlphabet(6, "0123456789")
+      const version = $security.sha256(user.tokenKey())
+      const digest = $security.sha256(loginKey + code)
+      let issued = false
+      store.setFunc(loginKey, (raw) => {
+        if (!raw) return raw
+        const request = JSON.parse(raw)
+        if (request.expires <= Date.now() || request.digest) return raw
+        issued = true
+        return JSON.stringify({ id: user.id, chat, since: user.getString("telegram_linked_at"),
+          digest, version, attempts: 5, expires: Date.now() + 300000 })
+      })
+      return issued ? e.json(200, { linked: true, code }) : conflict()
+    }
     if (action === "subscribe") {
       const result = guest.subscribe(e.app, body.token, chat)
       return result ? e.json(200, result) : conflict()

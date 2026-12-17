@@ -1,5 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { pb } from "./pb"
+import type { UsersResponse } from "./pocketbase-types"
+
+type LoginRequest = { enabled: false } | { enabled: true; url: string; verifier: string }
+
+export function useTelegramLoginStart(waiting: boolean) {
+  return useQuery({
+    queryKey: ["telegram", "login"],
+    queryFn: () => pb.send<LoginRequest>("/api/eco/telegram-login/start", { method: "POST", cache: "no-store" }),
+    enabled: !waiting,
+    staleTime: 240_000,
+    refetchInterval: waiting ? false : 240_000,
+    gcTime: 0,
+    retry: 1,
+  })
+}
+
+export async function verifyTelegramLogin(verifier: string, code: string) {
+  const auth = await pb.send<{ token: string; record: UsersResponse<never> }>("/api/eco/telegram-login/verify", {
+    method: "POST",
+    body: { verifier, code },
+    cache: "no-store",
+  })
+  pb.authStore.save(auth.token, auth.record)
+}
 
 type TelegramStatus = { enabled: boolean; linked: boolean; name: string; expires: number }
 type Action = "connect" | "confirm" | "disconnect"

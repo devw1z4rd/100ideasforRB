@@ -74,7 +74,7 @@ describe("Telegram", () => {
 
   test("гость не может подключить Telegram, модератор не получает адресата", async () => {
     assert.equal((await post(null, "connect")).status, 401);
-    for (const action of ["recipient", "claim", "stop", "subscribe", "unsubscribe"]) {
+    for (const action of ["recipient", "claim", "stop", "subscribe", "unsubscribe", "login"]) {
       assert.equal((await post(tok.moder, action)).status, 403);
     }
   });
@@ -115,11 +115,37 @@ describe("Telegram", () => {
     await claim();
     assert.equal((await post(tok.other, "confirm", { name })).status, 409);
     assert.equal((await post(tok.author, "confirm", { name })).status, 200);
+    async function startLogin() {
+      const { verifier, url } = await must(null, "POST", "/api/eco/telegram-login/start", {});
+      assert.ok(!url.includes(verifier));
+      const token = new URL(url).searchParams.get("start");
+      const result = await post(bot, "login", { chat, token });
+      assert.equal(result.status, 200);
+      assert.match(result.data.code, /^\d{6}$/);
+      assert.equal((await post(bot, "login", { chat, token })).status, 409);
+      return { verifier, code: result.data.code };
+    }
+    const verify = body => call(null, "POST", "/api/eco/telegram-login/verify", body);
+    const loginAttempt = await startLogin();
+    assert.equal((await verify({ ...loginAttempt, verifier: "x".repeat(48) })).status, 400);
+    const auth = await verify(loginAttempt);
+    assert.equal(auth.status, 200);
+    assert.equal(auth.data.record.id, ids.author);
+    assert.ok(auth.data.token);
+    assert.equal((await verify(loginAttempt)).status, 400);
+    const locked = await startLogin();
+    for (let i = 0; i < 5; i++) {
+      const code = locked.code === "000000" ? "000001" : "000000";
+      assert.equal((await verify({ ...locked, code })).status, 400);
+    }
+    assert.equal((await verify(locked)).status, 400);
+    const revoked = await startLogin();
     assert.deepEqual((await post(bot, "recipient", { event: old })).data, {});
     const event = await change("forwarded");
     assert.equal((await post(bot, "recipient", { event })).data.chat, chat);
     await post(bot, "stop", { chat });
     assert.deepEqual((await post(bot, "recipient", { event })).data, {});
+    assert.equal((await verify(revoked)).status, 400);
     assert.equal((await post(tok.author, "status")).data.linked, false);
 
     const key = "test_guest_key_" + RUN;
@@ -139,6 +165,9 @@ describe("Telegram", () => {
     assert.ok(link.url && !link.url.includes(key));
     const args = { chat, token: new URL(link.url).searchParams.get("start") };
     assert.equal((await post(bot, "subscribe", args)).data.report, guest.id);
+    const guestLogin = await must(null, "POST", "/api/eco/telegram-login/start", {});
+    const guestToken = new URL(guestLogin.url).searchParams.get("start");
+    assert.deepEqual((await post(bot, "login", { chat, token: guestToken })).data, { linked: false });
     assert.equal((await post(bot, "subscribe", args)).status, 409);
     assert.equal(await status(), "subscribed");
     assert.equal((await issue(key)).status, 409);

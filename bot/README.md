@@ -1,6 +1,6 @@
 # Telegram moderation and personal notifications
 
-## Personal notifications
+## Telegram sign-in and personal notifications
 
 Apply the PocketBase migrations and set two environment variables on the **PocketBase service** before restarting it.
 
@@ -9,7 +9,9 @@ Apply the PocketBase migrations and set two environment variables on the **Pocke
 
 Run the existing bot once in normal mode. In `/me`, select «Подключить», open the bot in a private chat, press Start, then confirm the displayed Telegram account on the website. Links expire after five minutes or a PocketBase restart. The profile hides the connection option when configuration is absent.
 
-Profile notifications cover status changes after confirmation for reports owned by the account. Disconnect in the profile to stop these notifications.
+Once linked, select «Войти через Telegram» on `/login` and press Start in the private chat. Enter the six-digit code in the original browser tab. Each code lasts five minutes and allows five attempts. A PocketBase restart invalidates pending requests. The flow uses the existing bot account and environment variables. Guest subscriptions alone do not enable sign-in or create accounts.
+
+Profile notifications cover status changes after confirmation for reports owned by the account. Disconnect in the profile to stop these notifications and disable Telegram sign-in.
 
 Guests can subscribe from a report's private link. The website verifies the report key before issuing a single-use Telegram link valid for five minutes. Start in a private chat immediately subscribes that chat to the report. One chat can follow multiple reports, with one subscriber per anonymous report. The locked `report_subscriptions` collection stores the chat ID and subscription time. Status messages contain the private report URL. Use «Отписаться от обращения» to stop updates for one report.
 
