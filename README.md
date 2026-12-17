@@ -314,7 +314,7 @@ Behind a proxy, prefix the network-bound scripts with `NODE_USE_ENV_PROXY=1`. Af
 
 ### 8.7 Open Data and API v1
 
-`/open-data` provides a filtered preview, a reproducible API URL, source references and downloads. `/developers` shows live examples and snippets for Python, JavaScript and R. Restart PocketBase to load `pb_hooks/openData.pb.js` and `pb_hooks/lib/openData.js` after updating the backend, especially on Windows. The frontend-only deployment script cannot deploy these hooks. No new database migration or API key is required.
+`/open-data` provides a filtered preview, a reproducible API URL, source references and downloads. `/developers` shows live examples and snippets for Python, JavaScript and R. Restart PocketBase locally to load `pb_hooks/openData.pb.js` and `pb_hooks/lib/openData.js` after updating the backend, especially on Windows. The production deployment script installs both hooks and checks the catalog and a filtered air history query. No new database migration or API key is required.
 
 | Public GET under `/api/v1/` | Parameters |
 |---|---|
@@ -381,21 +381,34 @@ The target is a small Linux VPS: 1 vCPU, 1–2 GB RAM, Ubuntu 24.04.
 
 Alternatively, the content of `front/dist` can be placed into `back/pb_public/` and served by PocketBase directly. The site works this way, but without brotli and without immutable caching of assets. In this mode PocketBase faces clients directly, so remove the `X-Forwarded-For` header under *Settings → Application → Trusted proxy*: otherwise a client can send the header itself and get around the rate limits.
 
-### Frontend hotfixes on ecogomel.by
+### Releases on ecogomel.by
 
 Run these commands from the repository root in Windows PowerShell or PowerShell 7. Use the existing Git, Node/npm, Windows OpenSSH and tar installation. The deployment account needs its own authorized SSH key at `~/.ssh/ecogomel` and an already verified server host key in `known_hosts`. Connection settings live in `scripts/production.ps1`. Never commit private keys.
 
 | Command | Effect |
 |---|---|
 | `.\status.ps1` | Read the live revision and rollback target. Check the public HTML, JavaScript and API, systemd services, Umami heartbeat, PostgreSQL and free disk. |
-| `.\deploy.ps1 -DryRun` | Read the production configuration, install locked dependencies, run frontend tests, build and package committed HEAD locally. No upload. |
-| `.\deploy.ps1` | After committing and pushing, publish the current tracked branch's HEAD. Repeating the live revision is a no-op. |
+| `.\deploy.ps1 -WhatIf` | Compare the production revision with pushed HEAD and print the components that would change. |
+| `.\deploy.ps1 -DryRun` | Read the production configuration and package committed HEAD locally. With Python 3.12+ installed, check the archive structure and digest. No upload or service changes. |
+| `.\deploy.ps1` | Deploy changed components from the pushed, tracked branch. A release with no runtime changes is a no-op. |
+| `.\deploy.ps1 -ApplyMigrations` | Explicitly authorize reviewed new PocketBase migrations after an offline database backup. |
 | `.\rollback.ps1 -WhatIf` | Preview the exact two revisions without changing the server. |
-| `.\rollback.ps1` | Confirm a switch to the previous frontend. After success the displaced version becomes the next rollback target. |
+| `.\rollback.ps1` | Confirm a switch to the previous code for all components changed in the last release. After success the displaced version becomes the next rollback target. |
 
-The scripts build an isolated Git archive of `front/` under `build/`. Local env files, screenshots and uncommitted changes stay out of the bundle. Deployment stops for uncommitted frontend work, a diverged revision, or changes in `back/`, `bot/` or `Caddyfile` since the live revision. Coordinate those releases separately using the steps above. The scripts do not commit, push, restart services, run migrations or restore application data.
+The deployment uses a temporary Git archive under `build/`. Runtime paths must be clean. The scripts never commit or push, and exclude `tmp/`, test fixtures, local env files, database files and Telegram state. The production server needs Python 3.12 with venv, systemd and the existing services configured above.
 
-On Ubuntu, the Python helper runs over SSH, checks the SHA-256 digest and the expected live revision under a lock, and swaps the frontend directories using Linux `renameat2`. Staging and the live directory must share a filesystem. An unsuccessful post-switch HTTP check triggers restoration of the old site. The latest rollback pair lives under `/root/eco-frontend-previous`. The first rollback also recognizes legacy `/root/eco-release-<short-hash>` backups. After an interrupted SSH connection check `.\status.ps1` before retrying.
+| Git changes | Release behavior |
+|---|---|
+| `front/` | Run npm ci, tests and a production build with Umami settings. Publish only dist. |
+| `back/pb_hooks/` | Check JavaScript syntax, replace hooks and restart ecopb. |
+| `back/pb_migrations/` | Accept additions only. Stop ecopb, back up pb_data in `/root/eco-db-*`, and let PocketBase apply migrations on startup. |
+| `back/seed/` | Update source files only. Seeding the live database is a separate manual operation. |
+| `bot/eco_bot/`, `bot/requirements.txt` | Replace Python code or prepare a separate virtual environment from wheels. Restart ecobot and check for a stable process. |
+| `Caddyfile` | Validate before switching, update both copies and reload Caddy. |
+
+Review schema compatibility before deployment. An automatic recovery restores code only. Neither automatic recovery nor manual rollback rewinds user data or undoes a migration. After a migration the manual command requires `.\rollback.ps1 -KeepSchema`. Use it only when the old code works with the new schema. Keep a separate off-host backup.
+
+On Ubuntu, the Python helper runs over SSH, checks the SHA-256 digest and expected revision under a lock, and swaps each component with Linux `renameat2`. Staging and live files must share a filesystem. A failed service or HTTP check triggers restoration in reverse order. The latest snapshot lives under `/root/eco-code-previous`. Legacy frontend backups remain usable before the first multi-component release. After an interrupted connection check `.\status.ps1` before retrying.
 
 Run `python -B scripts/test_production.py` with Python 3.12+ for isolated lifecycle tests. Windows simulates the Linux directory exchange in the test only.
 

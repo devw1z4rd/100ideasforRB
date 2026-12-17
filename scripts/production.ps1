@@ -4,6 +4,24 @@ $Server = 'root@87.232.69.134'
 $Ssh = "$env:WINDIR\System32\OpenSSH\ssh.exe"
 $Scp = "$env:WINDIR\System32\OpenSSH\scp.exe"
 $Connection = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10','-i',"$HOME\.ssh\ecogomel")
+$ReleasePaths = [ordered]@{
+    site='front'
+    hooks='back/pb_hooks'
+    migrations='back/pb_migrations'
+    seed='back/seed'
+    bot='bot/eco_bot'
+    requirements='bot/requirements.txt'
+    caddy='Caddyfile'
+}
+
+function Get-ReleaseParts {
+    param([string]$Current, [string]$Target)
+    $files = @(Invoke-ReleaseGit diff --no-renames --name-only $Current $Target -- front back bot Caddyfile)
+    foreach ($part in $ReleasePaths.Keys) {
+        $path = $ReleasePaths[$part]
+        if ($files -contains $path -or ($files -like "$path/*")) { $part }
+    }
+}
 
 function Invoke-Production {
     param([string]$Action)
