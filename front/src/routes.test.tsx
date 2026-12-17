@@ -13,6 +13,8 @@ const routesToVerify = [
   "/kb",
   "/kb/x",
   "/data",
+  "/developers",
+  "/open-data",
   "/login",
   "/reset-password",
   "/me",

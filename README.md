@@ -312,6 +312,26 @@ node back/seed/tools/build-map-borders.mjs   # neighbouring borders → front/pu
 
 Behind a proxy, prefix the network-bound scripts with `NODE_USE_ENV_PROXY=1`. After rebuilding, run `./pocketbase seed` again.
 
+### 8.7 Open Data and API v1
+
+`/open-data` provides a filtered preview, a reproducible API URL, source references and downloads. `/developers` shows live examples and snippets for Python, JavaScript and R. Restart PocketBase to load `pb_hooks/openData.pb.js` and `pb_hooks/lib/openData.js` after updating the backend, especially on Windows. The frontend-only deployment script cannot deploy these hooks. No new database migration or API key is required.
+
+| Public GET under `/api/v1/` | Parameters |
+|---|---|
+| `datasets` | JSON catalog with date coverage, filter values and field names |
+| `cities` | Active air points, city codes and coordinates |
+| `air/current` | `city`, `fields`. Latest non-forecast model hour per city. Check each UTC timestamp. |
+| `air/history` | `city`, `interval=day\|hour`, `fields`, `from`, `to` in YYYY-MM-DD. Defaults to the latest 30 days or one hourly day. |
+| `rivers/levels` | `post` (station code), `river`, `from`, `to` in YYYY-MM-DD. Default 30 days. |
+| `water/quality` | `river`, `indicator`, `from`, `to` in YYYY-Q1 through YYYY-Q4. Selected quarterly findings only. |
+| `emissions` | `territory`, `indicator`, `from`, `to` in YYYY. No individual facility data. |
+
+Use comma-separated values for locations and indicators. Both date bounds are inclusive in Europe/Minsk. Air and river level queries accept at most 366 days. Results are limited to 10,000 rows. Split larger requests into disjoint periods. Invalid filters return 400, oversized results return 422 and empty selections return an empty array in `data`. Forecasts, missing readings, reports, user data and internal IDs are excluded. The catalog describes coverage bounds, not guaranteed completeness.
+
+For example, `/api/v1/air/history?city=gomel,mozyr&fields=aqi_max,pm2_5_avg` returns JSON with `meta` and `data`. Add `&format=csv` for UTF-8 CSV with a BOM. Excel workbooks are generated in the browser with a separate metadata sheet. Cite the source, period, model status and retrieval date. A URL reproduces the selection, not an immutable snapshot. Retain the downloaded file for research. Check each publisher's redistribution terms before public release.
+
+Run `node --test back/tests/openData.test.mjs` with a locally seeded PocketBase and populated air and river history. The read-only tests use `PB_URL` (default `http://127.0.0.1:8090`).
+
 ## 9. Testing
 
 | Suite | Command | Requires |
@@ -427,7 +447,6 @@ The map intro animation was profiled separately on a throttled CPU. The flight f
   - a Telegram bot for reports and AQI alerts;
   - a calendar heatmap of AQI;
   - a dashboard for authorities (response times by district);
-  - a public API and CSV export;
 
 ## 13. Licensing and attribution
 

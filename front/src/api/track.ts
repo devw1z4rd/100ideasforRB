@@ -5,6 +5,8 @@ const publicPaths = new Set([
   "/reports",
   "/reports/new",
   "/data",
+  "/open-data",
+  "/developers",
   "/kb",
   "/news",
   "/results",

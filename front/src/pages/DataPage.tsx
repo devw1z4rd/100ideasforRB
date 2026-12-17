@@ -1,5 +1,6 @@
 import { isBelarusian, t } from "@/lib/locale"
 import type { ReactNode } from "react"
+import { Link } from "react-router"
 import { Container } from "@/components/layout/Container"
 import { air } from "@/content/air"
 import { dataPage } from "@/content/data"
@@ -39,6 +40,9 @@ export function DataPage() {
         {dataPage.title}
       </h1>
       <p className="mt-4 max-w-[70ch] text-base leading-[1.55] text-fg-secondary">{dataPage.lead}</p>
+      <Link to="/open-data" className={sourceLink + " mt-4 inline-block"}>
+        {t("Скачать открытые данные", "Спампаваць адкрытыя даныя")} →
+      </Link>
 
       <Section id="data-sources" title={dataPage.sources.title}>
         <ul className="mt-6 divide-y divide-border border-y border-border">

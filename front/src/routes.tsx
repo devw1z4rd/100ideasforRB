@@ -79,6 +79,16 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           {
+            path: "open-data",
+            ...page(t("Открытые данные", "Адкрытыя даныя"), () =>
+              import("@/pages/OpenDataPage").then((m) => ({ Component: m.OpenDataPage })),
+            ),
+          },
+          {
+            path: "developers",
+            ...page("API v1", () => import("@/pages/DevelopersPage").then((m) => ({ Component: m.DevelopersPage }))),
+          },
+          {
             path: "data",
             element: <DataPage />,
             handle: { title: t("Данные и методика", "Даныя і методыка") } satisfies RouteHandle,

@@ -24,6 +24,7 @@ export const anchorIds: readonly SectionId[] = anchors.map((a) => a.id)
 export const pages: readonly PageItem[] = [
   { to: "/results", label: t("Результаты", "Вынікі") },
   { to: "/compare", label: t("Сравнение", "Параўнанне") },
+  { to: "/open-data", label: t("Открытые данные", "Адкрытыя даныя") },
   { to: "/news", label: t("Новости", "Навіны") },
   { to: "/kb", label: t("База знаний", "База ведаў") },
 ]
