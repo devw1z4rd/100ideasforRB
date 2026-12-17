@@ -361,6 +361,24 @@ The target is a small Linux VPS: 1 vCPU, 1–2 GB RAM, Ubuntu 24.04.
 
 Alternatively, the content of `front/dist` can be placed into `back/pb_public/` and served by PocketBase directly. The site works this way, but without brotli and without immutable caching of assets. In this mode PocketBase faces clients directly, so remove the `X-Forwarded-For` header under *Settings → Application → Trusted proxy*: otherwise a client can send the header itself and get around the rate limits.
 
+### Frontend hotfixes on ecogomel.by
+
+Run these commands from the repository root in Windows PowerShell or PowerShell 7. Use the existing Git, Node/npm, Windows OpenSSH and tar installation. The deployment account needs its own authorized SSH key at `~/.ssh/ecogomel` and an already verified server host key in `known_hosts`. Connection settings live in `scripts/production.ps1`. Never commit private keys.
+
+| Command | Effect |
+|---|---|
+| `.\status.ps1` | Read the live revision and rollback target. Check the public HTML, JavaScript and API, systemd services, Umami heartbeat, PostgreSQL and free disk. |
+| `.\deploy.ps1 -DryRun` | Read the production configuration, install locked dependencies, run frontend tests, build and package committed HEAD locally. No upload. |
+| `.\deploy.ps1` | After committing and pushing, publish the current tracked branch's HEAD. Repeating the live revision is a no-op. |
+| `.\rollback.ps1 -WhatIf` | Preview the exact two revisions without changing the server. |
+| `.\rollback.ps1` | Confirm a switch to the previous frontend. After success the displaced version becomes the next rollback target. |
+
+The scripts build an isolated Git archive of `front/` under `build/`. Local env files, screenshots and uncommitted changes stay out of the bundle. Deployment stops for uncommitted frontend work, a diverged revision, or changes in `back/`, `bot/` or `Caddyfile` since the live revision. Coordinate those releases separately using the steps above. The scripts do not commit, push, restart services, run migrations or restore application data.
+
+On Ubuntu, the Python helper runs over SSH, checks the SHA-256 digest and the expected live revision under a lock, and swaps the frontend directories using Linux `renameat2`. Staging and the live directory must share a filesystem. An unsuccessful post-switch HTTP check triggers restoration of the old site. The latest rollback pair lives under `/root/eco-frontend-previous`. The first rollback also recognizes legacy `/root/eco-release-<short-hash>` backups. After an interrupted SSH connection check `.\status.ps1` before retrying.
+
+Run `python -B scripts/test_production.py` with Python 3.12+ for isolated lifecycle tests. Windows simulates the Linux directory exchange in the test only.
+
 ### Umami analytics (optional)
 
 The site uses the [Umami HTTP collector](https://docs.umami.is/docs/api/sending-stats) and a PocketBase dashboard endpoint. Tested with self-hosted Umami 3.5.1 and PostgreSQL 17. Run the database and Umami in UTC. The dashboard groups the results in Europe/Minsk time.
