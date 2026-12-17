@@ -173,20 +173,25 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
           <label className="text-sm font-medium">
             {t("Код из Telegram", "Код з Telegram")}
             <span className="mt-1 block font-normal text-fg-secondary">
-              {t("Нажмите «Старт» в боте и введите здесь 6 цифр. Код действует 5 минут.",
-                 "Націсніце «Старт» у боце і ўвядзіце тут 6 лічбаў. Код дзейнічае 5 хвілін.")}
+              {t("Нажмите «Старт» в боте и вставьте или введите 6 цифр. Код действует 5 минут.",
+                 "Націсніце «Старт» у боце і ўстаўце або ўвядзіце 6 лічбаў. Код дзейнічае 5 хвілін.")}
             </span>
             <input className={cn(input, "text-center text-xl tracking-[0.3em] tabular-nums")}
               inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required
               value={code}
               onPaste={(event) => {
-                const digits = event.clipboardData.getData("text/plain").replace(/\D/g, "")
+                const pasted = event.clipboardData.getData("text/plain")
+                // The bot sends the code on its own line, followed by the expiry in minutes.
+                const digits = pasted.match(/^\s*(\d{6})\s*$/m)?.[1] ?? pasted.replace(/\D/g, "")
                 if (digits.length !== 6) return
                 event.preventDefault()
                 setCode(digits)
                 setError("")
               }}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                setError("")
+              }} />
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="h-11" disabled={busy || disabled || code.length !== 6}>

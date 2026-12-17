@@ -42,9 +42,12 @@ class PersonalNotifications(IsolatedAsyncioTestCase):
         self.pb.telegram.assert_awaited_once_with("login", chat="42", token="login_test")
         self.assertIn("001234", message.answer.await_args.args[0])
         self.assertTrue(message.answer.await_args.kwargs["protect_content"])
+        button = message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        self.assertEqual(button.copy_text.text, "001234")
         self.pb.telegram.return_value = {"linked": False}
         await personal_command(message, cmd, self.pb, settings)
         self.assertIn("не привязан", message.answer.await_args.args[0])
+        self.assertIsNone(message.answer.await_args.kwargs["reply_markup"])
 
     async def test_guest_start_and_unsubscribe(self):
         message = SimpleNamespace(chat=SimpleNamespace(id=42), from_user=SimpleNamespace(id=42), answer=AsyncMock())

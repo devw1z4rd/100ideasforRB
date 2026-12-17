@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Message
+from aiogram.types import CallbackQuery, CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Message
 from aiohttp import ClientError
 
 from .config import Settings
@@ -53,8 +53,11 @@ async def personal_command(message: Message, command: CommandObject, pocketbase:
         elif login:
             result = await pocketbase.telegram("login", chat=chat, token=command.args)
             if result["linked"]:
+                markup = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="Скопировать код", copy_text=CopyTextButton(text=result["code"]))
+                ]])
                 text = (f"Код для входа на {settings.site_url}\n\n{result['code']}\n\n"
-                        "Введите его в той вкладке, где начали вход. Код действует 5 минут. "
+                        "Вставьте код в той вкладке, где начали вход. Код действует 5 минут. "
                         "Никому не сообщайте код. Если вы не запрашивали вход, проигнорируйте сообщение.")
             else:
                 text = (f"Этот Telegram не привязан к аккаунту. Войдите по почте и подключите Telegram "
