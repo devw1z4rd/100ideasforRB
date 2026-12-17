@@ -32,7 +32,7 @@ const team = [
   {
     name: "Егор Бойко",
     photo: egor,
-    framing: "origin-[50%_18%] scale-[2.2] object-top",
+    framing: "object-top",
     icon: MessageSquareCheck,
     role: t("Координатор модерации", "Каардынатар мадэрацыі"),
     description: t(
