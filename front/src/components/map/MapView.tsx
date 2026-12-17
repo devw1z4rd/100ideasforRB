@@ -25,6 +25,7 @@ import { locale, t } from "@/lib/locale"
 import { scaleBar, snapToLines } from "@/lib/mapGeo"
 import { cn } from "@/lib/utils"
 import { ReportIcon } from "./ReportIcon"
+import { MapSnow } from "./MapSnow"
 import { RiverTriangle } from "./RiverTriangle"
 import { watchTownLabel } from "./townLabel"
 import { MapTipContent, type MapTip } from "./MapTipContent"
@@ -1097,6 +1098,7 @@ function MapView({
           </Popup>
         )}
       </MapGL>
+      <MapSnow />
 
       {selectedTown && (
         <span

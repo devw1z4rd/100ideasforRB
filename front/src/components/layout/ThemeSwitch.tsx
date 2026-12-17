@@ -16,7 +16,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
 
   return (
     <div role="group" aria-label={text.label} className={cn("flex items-center gap-2", className)}>
-      <span aria-hidden="true">{text.label}</span>
+      <span aria-hidden="true" className="hidden sm:inline">{text.label}</span>
       <div className="flex rounded-lg bg-muted p-0.5">
         {options.map(({ value, icon: Icon }) => {
           const active = pref === value

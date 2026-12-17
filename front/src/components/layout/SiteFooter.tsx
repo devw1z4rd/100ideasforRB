@@ -1,5 +1,6 @@
 import { intlLocale, switchLanguage, t } from "@/lib/locale"
-import { ArrowRight, ArrowUp, ArrowUpRight } from "lucide-react"
+import { ArrowRight, ArrowUp, ArrowUpRight, Snowflake } from "lucide-react"
+import { toggleSnow, useSnow } from "@/lib/snow"
 import { useInView } from "motion/react"
 import { useRef, type ReactNode } from "react"
 import { Link } from "react-router"
@@ -141,7 +142,7 @@ export function SiteFooter() {
           <span>
             © {year} {site.name}
           </span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <button
               type="button"
               onClick={switchLanguage}
@@ -150,6 +151,7 @@ export function SiteFooter() {
               <LanguageOption />
             </button>
             <ThemeSwitch className="[--background:var(--footer-ink)] [--foreground:var(--footer-bg)] [--input:var(--footer-ink)] [--muted-foreground:var(--footer-ink)] [--muted:color-mix(in_oklab,var(--footer-ink)_14%,transparent)]" />
+            <SnowSwitch />
             <Tooltip content={footer.toTop.label} side="top">
               <button
                 type="button"
@@ -166,6 +168,25 @@ export function SiteFooter() {
 
       <Wordmark text={footer.wordmark} />
     </footer>
+  )
+}
+
+function SnowSwitch() {
+  const { available, on } = useSnow()
+  if (!available) return null
+  const label = t("Снег на карте", "Снег на карце")
+  return (
+    <Tooltip content={label} side="top">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={toggleSnow}
+        className="grid size-10 cursor-pointer place-items-center rounded-full border-2 border-(--footer-ink) transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:bg-(--footer-ink) aria-pressed:text-(--footer-bg)"
+      >
+        <Snowflake aria-hidden="true" className="size-5" />
+      </button>
+    </Tooltip>
   )
 }
 

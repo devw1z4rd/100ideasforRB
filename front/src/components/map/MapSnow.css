@@ -1,0 +1,35 @@
+.map-snow {
+  container-type: size;
+}
+
+.map-snow > span {
+  top: -4px;
+  animation:
+    snow-fall linear infinite,
+    snow-drift ease-in-out alternate infinite;
+  animation-play-state: inherit;
+}
+
+@media (width < 768px) {
+  .map-snow > span:nth-child(n + 23) {
+    display: none;
+  }
+}
+
+@keyframes snow-fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(100cqh + 4px));
+  }
+}
+
+@keyframes snow-drift {
+  from {
+    translate: -9px 0;
+  }
+  to {
+    translate: 15px 0;
+  }
+}
