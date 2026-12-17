@@ -79,6 +79,12 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           {
+            path: "about",
+            ...page(t("О проекте", "Пра праект"), () =>
+              import("@/pages/AboutPage").then((m) => ({ Component: m.AboutPage })),
+            ),
+          },
+          {
             path: "open-data",
             ...page(t("Открытые данные", "Адкрытыя даныя"), () =>
               import("@/pages/OpenDataPage").then((m) => ({ Component: m.OpenDataPage })),

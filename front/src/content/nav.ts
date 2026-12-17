@@ -27,6 +27,7 @@ export const pages: readonly PageItem[] = [
   { to: "/open-data", label: t("Открытые данные", "Адкрытыя даныя") },
   { to: "/news", label: t("Новости", "Навіны") },
   { to: "/kb", label: t("База знаний", "База ведаў") },
+  { to: "/about", label: t("О проекте", "Пра праект") },
 ]
 
 export const more = { label: t("Ещё", "Яшчэ") } as const

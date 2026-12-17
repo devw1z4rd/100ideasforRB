@@ -10,6 +10,7 @@ import {
   MessageSquarePlus,
   Newspaper,
   Scale,
+  UsersRound,
   Waves,
   Wind,
   X,
@@ -43,6 +44,7 @@ const pageIcons = new Map([
   ["/compare", Scale],
   ["/news", Newspaper],
   ["/kb", BookOpen],
+  ["/about", UsersRound],
 ])
 
 type Props = {
