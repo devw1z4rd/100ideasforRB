@@ -148,8 +148,8 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const start = useTelegramLoginStart(Boolean(verifier))
-  const request = start.data
-  if (!request?.enabled) return null
+  const request = start.data?.enabled && !disabled ? start.data : null
+  const unavailable = !start.isPending && !start.data?.enabled
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -178,7 +178,15 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
             </span>
             <input className={cn(input, "text-center text-xl tracking-[0.3em] tabular-nums")}
               inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required
-              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              value={code}
+              onPaste={(event) => {
+                const digits = event.clipboardData.getData("text/plain").replace(/\D/g, "")
+                if (digits.length !== 6) return
+                event.preventDefault()
+                setCode(digits)
+                setError("")
+              }}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="h-11" disabled={busy || disabled || code.length !== 6}>
@@ -196,13 +204,22 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
         </form>
       ) : (
         <>
-          <Button asChild variant="outline" className="h-11 w-full">
-            <a href={request.url} target="_blank" rel="noopener noreferrer" onClick={() => setVerifier(request.verifier)}>
+          <Button asChild variant="outline" className="h-11 w-full transition-[opacity,background-color] duration-200 motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-60">
+            <a
+              href={request?.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-disabled={!request}
+              aria-busy={start.isPending}
+              onClick={() => request && setVerifier(request.verifier)}
+            >
               <Send aria-hidden />{t("Войти через Telegram", "Увайсці праз Telegram")}
             </a>
           </Button>
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            {t("Если вы уже подключили Telegram в профиле", "Калі вы ўжо падключылі Telegram у профілі")}
+          <p className="mt-2 text-center text-xs text-muted-foreground" aria-live="polite">
+            {unavailable
+              ? t("Вход через Telegram временно недоступен", "Уваход праз Telegram часова недаступны")
+              : t("Если вы уже подключили Telegram в профиле", "Калі вы ўжо падключылі Telegram у профілі")}
           </p>
         </>
       )}
