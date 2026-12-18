@@ -18,6 +18,7 @@ export const Collections = {
 	Districts: "districts",
 	EmissionStats: "emission_stats",
 	Enterprises: "enterprises",
+	MapLayers: "map_layers",
 	News: "news",
 	Places: "places",
 	RadiationLatest: "radiation_latest",
@@ -221,6 +222,20 @@ export type EnterprisesRecord = {
 	source?: RecordIdString
 	updated: IsoAutoDateString
 	year?: number
+}
+
+export const MapLayersLayerOptions = {
+	"wind": "wind",
+	"protected": "protected",
+	"cesium": "cesium",
+} as const
+export type MapLayersLayerOptions = typeof MapLayersLayerOptions[keyof typeof MapLayersLayerOptions]
+export type MapLayersRecord<Tpayload = unknown> = {
+	id: string
+	layer: MapLayersLayerOptions
+	payload: null | Tpayload
+	period: string
+	source: RecordIdString
 }
 
 export type NewsRecord = {
@@ -513,6 +528,7 @@ export type ArticlesResponse<Texpand = unknown> = Required<ArticlesRecord> & Bas
 export type DistrictsResponse<Tgeometry = unknown, Texpand = unknown> = Required<DistrictsRecord<Tgeometry>> & BaseSystemFields<Texpand>
 export type EmissionStatsResponse<Texpand = unknown> = Required<EmissionStatsRecord> & BaseSystemFields<Texpand>
 export type EnterprisesResponse<Texpand = unknown> = Required<EnterprisesRecord> & BaseSystemFields<Texpand>
+export type MapLayersResponse<Tpayload = unknown, Texpand = unknown> = Required<MapLayersRecord<Tpayload>> & BaseSystemFields<Texpand>
 export type NewsResponse<Texpand = unknown> = Required<NewsRecord> & BaseSystemFields<Texpand>
 export type PlacesResponse<Texpand = unknown> = Required<PlacesRecord> & BaseSystemFields<Texpand>
 export type RadiationLatestResponse<Texpand = unknown> = Required<RadiationLatestRecord> & BaseSystemFields<Texpand>
@@ -541,6 +557,7 @@ export type CollectionRecords = {
 	districts: DistrictsRecord
 	emission_stats: EmissionStatsRecord
 	enterprises: EnterprisesRecord
+	map_layers: MapLayersRecord
 	news: NewsRecord
 	places: PlacesRecord
 	radiation_latest: RadiationLatestRecord
@@ -568,6 +585,7 @@ export type CollectionResponses = {
 	districts: DistrictsResponse
 	emission_stats: EmissionStatsResponse
 	enterprises: EnterprisesResponse
+	map_layers: MapLayersResponse
 	news: NewsResponse
 	places: PlacesResponse
 	radiation_latest: RadiationLatestResponse

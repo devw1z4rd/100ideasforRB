@@ -558,6 +558,20 @@ describe("news", () => {
   });
 });
 
+describe("map_layers", () => {
+  test("справочники карты доступны гостю, запись закрыта", async () => {
+    const path = "/api/collections/map_layers/records";
+    const { items } = await must(null, "GET", path);
+    for (const layer of ["protected", "cesium"]) {
+      const row = items.find(item => item.layer === layer);
+      assert.ok(row?.payload.length && row.source && row.period);
+      for (const who of [null, tok.author, tok.moder, tok.admin]) {
+        assert.equal((await call(who, "PATCH", path + "/" + row.id, {})).status, 403);
+      }
+    }
+  });
+});
+
 describe("radiation", () => {
   test("показания открыты для чтения, сайт не может их менять", async () => {
     for (const collection of ["radiation_readings", "radiation_latest"]) {

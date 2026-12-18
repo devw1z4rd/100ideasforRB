@@ -14,6 +14,8 @@ import MapGL, {
 } from "react-map-gl/maplibre"
 import type { BorderFeature, GeoCollection, LineFeature, OblastFeature } from "@/api/geo"
 import type { DistrictWithGeometry } from "@/api/reference"
+import type { MapMode } from "@/api/mapLayers"
+import type { EnvironmentLayer } from "@/components/sections/map/EnvironmentPanel"
 import type { RadiationLayer } from "@/components/sections/map/RadiationPanel"
 import { townName } from "@/content/placeNames"
 import { formatNumber } from "@/lib/format"
@@ -36,6 +38,8 @@ import { clearDrawn, INTRO_MIN_ZOOM, introCamera, playIntro, setDrawn, type Intr
 import type { MapPlace, MapReport, MapTown } from "./types"
 import { Tooltip } from "@/components/ui/tooltip"
 
+const EnvironmentMarkers = lazy(() => import("./EnvironmentMarkers").then(m => ({ default: m.EnvironmentMarkers })))
+const WindFlow = lazy(() => import("./WindFlow").then(m => ({ default: m.WindFlow })))
 const RiverPostDialog = lazy(() => import("./RiverPostDialog").then((m) => ({ default: m.RiverPostDialog })))
 
 export type MapLayersShown = {
@@ -61,6 +65,8 @@ type Props = {
   waterSections: readonly WaterSection[]
   waterQuarter: string
   levelPosts: readonly PostSummary[]
+  mode: MapMode
+  overlay?: EnvironmentLayer
   radiation?: RadiationLayer
   shown: MapLayersShown
   maxBounds: typeof text.maxBounds
@@ -74,6 +80,7 @@ function readColors() {
   const css = getComputedStyle(document.documentElement)
   const v = (name: string) => css.getPropertyValue(name).trim()
   return {
+    reserve: v("--aqi-good"),
     bg: v("--map-bg"),
     land: v("--map-land"),
     outline: v("--map-outline"),
@@ -198,6 +205,7 @@ function detailLayers(c: MapColors): StyleSpecification["layers"] {
 setWorkerUrl(workerUrl)
 
 const DISTRICTS_FROM_ZOOM = 8
+const soilBounds: [number, number, number, number] = [30.07, 51.29, 30.49, 51.94]
 const MIN_ZOOM = 5.3
 const EXTRAS_FROM_ZOOM = 6.3
 const MAX_ZOOM = 14
@@ -292,6 +300,8 @@ function MapView({
   waterSections,
   waterQuarter,
   levelPosts,
+  mode,
+  overlay,
   radiation,
   shown,
   maxBounds,
@@ -316,13 +326,13 @@ function MapView({
   const [hoverDistrict, setHoverDistrict] = useState<string | null>(null)
   const [detailLoaded, setDetailLoaded] = useState(false)
   const { tip, tipHandlers, closeTip, keepTip, closeTipSoon } = useMapTip()
-  const radiationMode = !!radiation
+  const overview = mode === "overview"
   useEffect(() => {
-    if (radiationMode) {
+    if (!overview) {
       closeTip()
       setHoverDistrict(null)
     }
-  }, [radiationMode, closeTip])
+  }, [overview, closeTip])
   const [dialogPostId, setDialogPostId] = useState<string | null>(null)
   const dialogPost = levelPosts.find((p) => p.post.id === dialogPostId) ?? null
   // Stays mounted after the first open, otherwise the close animation wouldn't play.
@@ -367,8 +377,8 @@ function MapView({
     }
   }, [districts, districtTown])
 
-  const selectedDistrict = districtData.features.find((f) => districtTown.get(f.properties.id) === selectedId)
-    ?.properties.id
+  const selectedDistrict = overview ? districtData.features.find((f) => districtTown.get(f.properties.id) === selectedId)
+    ?.properties.id : undefined
 
   const landData = useMemo(
     () => ({
@@ -390,28 +400,45 @@ function MapView({
     })
   }, [rivers])
 
-  const fitOblast = () =>
-    mapRef.current?.fitBounds(text.bounds, { padding, duration: reducedMotion() ? 0 : 600 })
+  const soil = mode === "cesium"
+  const bounds = soil ? soilBounds : text.bounds
+  const focused = overlay?.closeUp ? overlay.data.sites.find(p => p.id === overlay.selected) : undefined
+  const frame = useMemo(() => {
+    if (!focused) return bounds
+    if (!("geometry" in focused)) {
+      const {lon, lat} = focused
+      return [lon - 0.045, lat - 0.035, lon + 0.045, lat + 0.035] as [number, number, number, number]
+    }
+    const g = focused.geometry
+    const points = g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2)
+    const xs = points.map(p => p[0])
+    const ys = points.map(p => p[1])
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as [number, number, number, number]
+  }, [bounds, focused])
+  const fitOblast = () => {
+    overlay?.setCloseUp(false)
+    mapRef.current?.fitBounds(bounds, { padding, duration: reducedMotion() ? 0 : 600 })
+  }
 
-  // Refit only when paddings change, not when the intro ends (refitting then shifted the map); during the
+  // Refit only when bounds or paddings change, not when the intro ends (refitting then shifted the map); during the
   // intro the camera belongs to it.
   const introPadding = useRef(padding)
   useEffect(() => {
     if (stageRef.current < 4) return
-    mapRef.current?.fitBounds(text.bounds, { padding, duration: 0 })
-  }, [padding])
+    mapRef.current?.fitBounds(frame, { padding, duration: 0 })
+  }, [padding, frame, mode])
 
   // On rotation the media query can change before the canvas gets its final size.
   useEffect(() => {
     if (!mapInstance || shown.labels) return
     const refit = () => {
-      if (stageRef.current === 4) mapInstance.fitBounds(text.bounds, { padding: paddingRef.current, duration: 0 })
+      if (stageRef.current === 4) mapInstance.fitBounds(frame, { padding: paddingRef.current, duration: 0 })
     }
     mapInstance.on("resize", refit)
     return () => {
       mapInstance.off("resize", refit)
     }
-  }, [mapInstance, shown.labels])
+  }, [mapInstance, shown.labels, frame])
 
   useEffect(() => {
     const map = mapRef.current?.getMap()
@@ -419,8 +446,8 @@ function MapView({
     clearDrawn(map, { ...drawLayers.outline, ...drawLayers.rivers })
     map.setMinZoom(MIN_ZOOM)
     map.setMaxBounds(maxBounds)
-    if (introPadding.current !== paddingRef.current) {
-      map.fitBounds(text.bounds, { padding: paddingRef.current, duration: 0 })
+    if (introPadding.current !== paddingRef.current || !overview) {
+      map.fitBounds(frame, { padding: paddingRef.current, duration: 0 })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage])
@@ -473,7 +500,7 @@ function MapView({
 
   const onMove = (e: MapLayerMouseEvent) => {
     const id = (e.features?.[0]?.properties?.id as string | undefined) ?? null
-    if (!radiation && id !== hoverDistrict) setHoverDistrict(id)
+    if (overview && id !== hoverDistrict) setHoverDistrict(id)
   }
 
   const zoomTo = (lon: number, lat: number, zoom: number) => {
@@ -502,7 +529,11 @@ function MapView({
 
   const onClick = (e: MapLayerMouseEvent) => {
     closeTip()
-    if (radiation) return
+    if (!overview) {
+      const area = e.features?.find(f => f.layer.id === "reserve-fill")
+      if (area && overlay?.data.layer === "protected") overlay.onSelect(String(area.properties.id))
+      return
+    }
     const id = e.features?.[0]?.properties?.id as string | undefined
     const town = id && districtTown.get(id)
     if (town) onSelectTown(town)
@@ -802,7 +833,7 @@ function MapView({
   )
 
   const labelRef = useRef<HTMLSpanElement>(null)
-  const selectedTown = !radiation && !shown.labels && towns.find((town) => town.id === selectedId)
+  const selectedTown = overview && !shown.labels && towns.find((town) => town.id === selectedId)
   useLayoutEffect(() => {
     const label = labelRef.current
     const root = rootRef.current
@@ -833,7 +864,7 @@ function MapView({
         cooperativeGestures
         locale={text.gestures}
         attributionControl={false}
-        interactiveLayerIds={["district-hit"]}
+        interactiveLayerIds={overlay?.data.layer === "protected" ? ["reserve-fill"] : ["district-hit"]}
         cursor={hoverDistrict ? "pointer" : "grab"}
         onMouseMove={onMove}
         onMouseLeave={() => setHoverDistrict(null)}
@@ -841,6 +872,9 @@ function MapView({
         onDblClick={onDblClick}
         onLoad={(e) => {
           const map = e.target
+          // Wind arrows and the projected flow field share a north-up reference.
+          map.touchZoomRotate.disableRotation()
+          map.keyboard.disableRotation()
           map.scrollZoom.setWheelZoomRate(1 / 200)
           setMapInstance(map)
           // Toggle the attribute only when crossing the threshold — no React state, so the map doesn't
@@ -860,7 +894,7 @@ function MapView({
           // Fly to the fit computed with maxBounds applied: flying to an unconstrained fit made MapLibre snap
           // the map when the constraints came back. Constraints are lifted during the intro (the country is
           // wider than maxBounds).
-          map.fitBounds(text.bounds, { padding: paddingRef.current, duration: 0 })
+          map.fitBounds(frame, { padding: paddingRef.current, duration: 0 })
           introPadding.current = paddingRef.current
           const final = { center: map.getCenter(), zoom: map.getZoom() }
           map.setMinZoom(INTRO_MIN_ZOOM)
@@ -1084,8 +1118,13 @@ function MapView({
           </Source>
         )}
 
-        {!radiation && townMarkers}
-        {!radiation && restMarkers}
+        {overlay && (
+          <Suspense fallback={null}>
+            <EnvironmentMarkers layer={overlay} color={colors.reserve} />
+          </Suspense>
+        )}
+        {overview && townMarkers}
+        {overview && restMarkers}
         {radiation?.posts.map(p => (
           <Marker key={p.station} longitude={p.lon} latitude={p.lat} style={{ zIndex: Z.towns }}>
             <button type="button" aria-pressed={radiation.selected?.station === p.station}
@@ -1108,7 +1147,7 @@ function MapView({
           </Marker>
         ))}
 
-        {!radiation && tip && (
+        {overview && tip && (
           <Popup
             longitude={tipAt(tip).lon}
             latitude={tipAt(tip).lat}
@@ -1132,7 +1171,12 @@ function MapView({
           </Popup>
         )}
       </MapGL>
-      <MapSnow />
+      {overlay?.data.layer === "wind" && !overlay.paused && mapInstance && oblast?.features[0] && (
+        <Suspense fallback={null}>
+          <WindFlow map={mapInstance} sites={overlay.data.sites} geometry={oblast.features[0].geometry} />
+        </Suspense>
+      )}
+      {overview && <MapSnow />}
 
       {selectedTown && (
         <span
@@ -1178,7 +1222,7 @@ function MapView({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-4 p-4 lg:flex">
         <div className="pointer-events-auto flex min-w-0 flex-col gap-1.5 lg:ml-[300px]">
           <ScaleBar map={mapInstance} />
-          <p className="hidden truncate text-[11px] text-muted-foreground/80 lg:block">{radiation ? text.baseAttribution : text.attribution}</p>
+          <p className="hidden truncate text-[11px] text-muted-foreground/80 lg:block">{overview ? text.attribution : text.baseAttribution}</p>
         </div>
         <div className="pointer-events-auto flex shrink-0 gap-2">
           <button
@@ -1186,7 +1230,7 @@ function MapView({
             onClick={fitOblast}
             className="h-9 cursor-pointer rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
           >
-            {text.controls.oblast}
+            {soil ? t("Все пробы", "Усе пробы") : text.controls.oblast}
           </button>
           <div className="flex overflow-hidden rounded-md bg-primary text-primary-foreground shadow-sm">
             <Tooltip content={text.controls.dblClick} side="top">

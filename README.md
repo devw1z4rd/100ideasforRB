@@ -241,6 +241,7 @@ Run from `back/`:
 ./pocketbase superuser upsert admin@example.com 'change-me-please'
 ./pocketbase seed                                         # reference data from back/seed (idempotent)
 ./pocketbase air-backfill                                 # model history for the current year and at least the past 90 days
+./pocketbase wind-fetch                                   # modelled wind at 10 m for the map after seed
 ./pocketbase radiation-fetch                              # latest gamma dose rates from Belhydromet after seed
 ./pocketbase river-fetch                                  # gauging stations and 30 days of levels (after seed)
 ./pocketbase hydro-news                                   # latest Belhydromet river reviews
@@ -473,6 +474,9 @@ Third-party data and code used by the project:
 - Vector tiles: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles.
 - Geographic names and coordinates: [GeoNames](https://www.geonames.org/), CC BY 4.0.
 - Rivers and borders: [Natural Earth](https://www.naturalearthdata.com/), public domain.
+- Wind at 10 m: [Open-Meteo Forecast API](https://open-meteo.com/en/docs), CC BY 4.0.
+- Protected area outlines: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, snapshot from 18 December 2026.
+- Soil Cs-137: [Nilova et al., Radiation Hygiene 13(3), Table 2](https://doi.org/10.21514/1998-426X-2020-13-3-25-37), samples from 2017–2018. Settlement coordinates from [GeoNames](https://www.geonames.org/), CC BY 4.0.
 - Gamma dose rates: [Belhydromet radiation monitoring](https://rad.org.by/monitoring/radiation.html). A direct link is required when using these materials.
 - River levels and hydrological reviews: [Belhydromet](https://belgidromet.by/) ([pogoda.by](https://pogoda.by/)). The sources are cited on the site as their terms require.
 - Emissions: [Belstat](https://www.belstat.gov.by/), open data portal and statistical publications.

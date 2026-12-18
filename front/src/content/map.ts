@@ -11,6 +11,25 @@ export const radiationSource: FactSource = {
   year: 2026,
 }
 
+export const layerSources = {
+  wind: {
+    label: t("Ветер на высоте 10 м", "Вецер на вышыні 10 м"),
+    title: t("Модельная скорость и направление ветра", "Мадэльная хуткасць і кірунак ветру"),
+    publisher: "Open-Meteo · CC BY 4.0", url: "https://open-meteo.com/en/docs", year: 2026,
+  },
+  protected: {
+    label: t("Охраняемые территории", "Ахоўныя тэрыторыі"),
+    title: t("Границы заповедника, национального парка и заказников", "Межы запаведніка, нацыянальнага парка і заказнікаў"),
+    publisher: "© OpenStreetMap contributors · ODbL", url: "https://www.openstreetmap.org/copyright", year: 2026,
+  },
+  cesium: {
+    label: t("Цезий-137 в почве", "Цэзій-137 у глебе"),
+    title: t("Пробы почвы в Брагинском районе, 2017–2018, таблица 2", "Пробы глебы ў Брагінскім раёне, 2017–2018, табліца 2"),
+    publisher: t("Е. К. Нилова и др. · Радиационная гигиена", "Я. К. Нілава і інш. · Радиационная гигиена"),
+    url:"https://doi.org/10.21514/1998-426X-2020-13-3-25-37",year:2020,
+  },
+} satisfies Record<string, FactSource>
+
 const baseAttribution = t(
   "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · реки и границы стран Natural Earth",
   "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · рэкі і межы краін Natural Earth",
@@ -18,6 +37,7 @@ const baseAttribution = t(
 
 const mapSources: readonly FactSource[] = [
   radiationSource,
+  ...Object.values(layerSources),
   {
     label: t("Граница области, районы", "Мяжа вобласці і раёны"),
     title: t(
@@ -54,8 +74,8 @@ const mapSources: readonly FactSource[] = [
   {
     label: t("Координаты городов", "Каардынаты гарадоў"),
     title: t(
-      "GeoNames: райцентры области и города соседей",
-      "GeoNames: райцэнтры вобласці і суседнія гарады",
+      "GeoNames: райцентры, соседние города и населённые пункты Брагинского района",
+      "GeoNames: райцэнтры, суседнія гарады і населеныя пункты Брагінскага раёна",
     ),
     publisher: t("GeoNames, лицензия CC BY 4.0", "GeoNames, ліцэнзія CC BY 4.0"),
     url: "https://www.geonames.org/",

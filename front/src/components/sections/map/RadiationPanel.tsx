@@ -1,4 +1,3 @@
-import { Radiation } from "lucide-react"
 import type { RadiationPost } from "@/api/radiation"
 import { parsePbDate } from "@/api/dates"
 import { townName } from "@/content/placeNames"
@@ -18,26 +17,6 @@ const stamp = new Intl.DateTimeFormat([intlLocale, "ru-RU"], {
   timeStyle: "short",
   timeZone: "Europe/Minsk",
 })
-
-export function MapMode({ active, onChange }: { active: boolean; onChange: (value: boolean) => void }) {
-  const button =
-    "flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-  return (
-    <div
-      role="group"
-      aria-label={t("Слой карты", "Слой карты")}
-      className="absolute top-3 left-1/2 flex -translate-x-1/2 rounded-xl border border-border bg-background p-1 shadow-sm lg:top-2 lg:-ml-8"
-    >
-      <button type="button" className={button} aria-pressed={!active} onClick={() => onChange(false)}>
-        {t("Обзор", "Агляд")}
-      </button>
-      <button type="button" className={button} aria-pressed={active} onClick={() => onChange(true)}>
-        <Radiation className="size-4" aria-hidden />
-        {t("Радиация", "Радыяцыя")}
-      </button>
-    </div>
-  )
-}
 
 export function RadiationPanel({
   layer,

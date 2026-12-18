@@ -33,6 +33,8 @@ $app.rootCmd.addCommand(
         const sourceIds = {}
         for (const s of sources) sourceIds[s.title] = upsert(txApp, "sources", "title", s.title, s).id
 
+        require(`${__hooks}/lib/mapLayers.js`).seedLayers(txApp, true)
+
         const districtIds = {}
         const districts = read("districts.geojson").features
         for (const f of districts) {

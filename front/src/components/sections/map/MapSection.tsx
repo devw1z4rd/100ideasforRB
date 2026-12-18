@@ -6,6 +6,7 @@ import { useAirDaily, useLatestAir } from "@/api/air"
 import { useBorders, useOblast, useRivers } from "@/api/geo"
 import { parsePbDate } from "@/api/dates"
 import { track } from "@/api/track"
+import { useMapLayer, type MapMode } from "@/api/mapLayers"
 import { useRadiation } from "@/api/radiation"
 import { usePlaces } from "@/api/places"
 import { useAirPoints, useDistrictGeometry } from "@/api/reference"
@@ -28,11 +29,13 @@ import { cn } from "@/lib/utils"
 import { useSelectedTown } from "@/lib/useSelectedTown"
 import { latestQuarter, quarterLabel, sections as waterSectionsOf } from "@/lib/water"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
-import { MapMode, RadiationPanel } from "./RadiationPanel"
+import { MapModes } from "./MapModes"
+import { RadiationPanel } from "./RadiationPanel"
 import { MapPreview } from "./MapPreview"
 import { MobileMapActions, MobileMapSummary } from "./MobileMap"
 
 const MapView = lazy(loadMapView)
+const EnvironmentPanel = lazy(() => import("./EnvironmentPanel").then(m => ({ default: m.EnvironmentPanel })))
 
 type Props = Pick<HomeSection, "id" | "eyebrow" | "title" | "titleHidden" | "variant">
 
@@ -76,7 +79,20 @@ export function MapSection(section: Props) {
     [select, points.data],
   )
   const showReading = !desktop && picked !== null && picked === selectedId
-  const [radiationMode, setRadiationMode] = useState(false)
+  const [mode, setMode] = useState<MapMode>("overview")
+  const radiationMode = mode === "radiation"
+  const extra = mode !== "overview" && !radiationMode
+  const environment = useMapLayer(mode)
+  const [site, setSite] = useState("")
+  const [closeUp, setCloseUp] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const data = extra && environment.data?.layer === mode ? environment.data : undefined
+  const overlay = data ? {
+    data,
+    selected: data.sites.find(p => p.id === site)?.id ?? data.sites.find(p => p.name === "Гомель")?.id ?? data.sites[0].id,
+    onSelect: setSite,
+    closeUp, setCloseUp, paused, setPaused,
+  } : undefined
   const [station, setStation] = useState("")
   const radiation = useRadiation(radiationMode)
   const posts = radiation.data ?? []
@@ -231,7 +247,11 @@ export function MapSection(section: Props) {
     const t = window.setTimeout(() => setPreviewGone(true), 700)
     return () => window.clearTimeout(t)
   }, [mapShown])
-  const padding = desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
+  const padding = useMemo(() => {
+    if (!extra) return desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
+    if (desktop) return { ...PADDING_DESKTOP, top: 96 }
+    return { top: landscape ? 56 : 100, bottom: 24, left: 24, right: 24 }
+  }, [extra, desktop, landscape])
   const maxBounds = desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
   const townCard = town && {
     town,
@@ -302,6 +322,8 @@ export function MapSection(section: Props) {
                 levelPosts={levelPosts}
                 waterQuarter={waterQuarter ? quarterLabel(waterQuarter) : ""}
                 shown={shown}
+                mode={mode}
+                overlay={overlay}
                 radiation={layer}
                 maxBounds={maxBounds}
                 padding={padding}
@@ -310,10 +332,22 @@ export function MapSection(section: Props) {
               />
             </Suspense>
           )}
-          {!desktop && !layer && <MobileMapActions />}
-          {mapShown && <MapMode active={radiationMode} onChange={setRadiationMode} />}
+          {!desktop && mode === "overview" && <MobileMapActions />}
+          {mapShown && <MapModes mode={mode} onChange={next => {
+            setCloseUp(false)
+            setMode(next)
+          }} />}
         </div>
-        {layer ? (
+        {extra ? (
+          <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
+            <EnvironmentPanel
+              layer={overlay}
+              loading={environment.isFetching}
+              error={environment.isError}
+              retry={() => void environment.refetch()}
+            />
+          </Suspense>
+        ) : layer ? (
           <RadiationPanel layer={layer} loading={radiation.isFetching} error={radiation.isError}
             retry={() => void radiation.refetch()} />
         ) : desktop ? (

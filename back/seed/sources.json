@@ -1,5 +1,37 @@
 [
   {
+    "title": "Open-Meteo: ветер на высоте 10 м",
+    "publisher": "Open-Meteo",
+    "url": "https://open-meteo.com/en/docs",
+    "license": "CC BY 4.0",
+    "accessed_at": "2026-12-18",
+    "kind": "model"
+  },
+  {
+    "title": "OpenStreetMap: охраняемые территории Гомельской области",
+    "publisher": "OpenStreetMap contributors",
+    "url": "https://www.openstreetmap.org/copyright",
+    "license": "ODbL 1.0",
+    "accessed_at": "2026-12-18",
+    "kind": "reference"
+  },
+  {
+    "title": "Нилова и др., 2020: цезий-137 в почве подворий Брагинского района, таблица 2",
+    "publisher": "Радиационная гигиена, 13(3), с. 25–37",
+    "url": "https://doi.org/10.21514/1998-426X-2020-13-3-25-37",
+    "license": "Численные данные исследования с указанием авторства",
+    "accessed_at": "2026-12-18",
+    "kind": "reference"
+  },
+  {
+    "title": "GeoNames: населённые пункты Брагинского района",
+    "publisher": "GeoNames",
+    "url": "https://download.geonames.org/export/dump/",
+    "license": "CC BY 4.0",
+    "accessed_at": "2026-12-18",
+    "kind": "reference"
+  },
+  {
     "title": "Белгидромет: мощность дозы гамма-излучения",
     "publisher": "Белгидромет",
     "url": "https://rad.org.by/monitoring/radiation.html",
