@@ -1,8 +1,8 @@
 import "maplibre-gl/dist/maplibre-gl.css"
 import { setWorkerUrl, type ExpressionSpecification, type Map as MapLibreMap } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
-import { Droplets, Minus, Plus } from "lucide-react"
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Clock, Droplets, Minus, Plus } from "lucide-react"
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import MapGL, {
   Layer,
   Marker,
@@ -14,6 +14,9 @@ import MapGL, {
 } from "react-map-gl/maplibre"
 import type { BorderFeature, GeoCollection, LineFeature, OblastFeature } from "@/api/geo"
 import type { DistrictWithGeometry } from "@/api/reference"
+import type { RadiationLayer } from "@/components/sections/map/RadiationPanel"
+import { townName } from "@/content/placeNames"
+import { formatNumber } from "@/lib/format"
 import { map as text } from "@/content/map"
 import { categoryLabels, statusLabels } from "@/content/reports"
 import type { PostSummary } from "@/lib/rivers"
@@ -58,6 +61,7 @@ type Props = {
   waterSections: readonly WaterSection[]
   waterQuarter: string
   levelPosts: readonly PostSummary[]
+  radiation?: RadiationLayer
   shown: MapLayersShown
   maxBounds: typeof text.maxBounds
   padding: { top: number; right: number; bottom: number; left: number }
@@ -227,15 +231,15 @@ function useMapTip() {
   const [tip, setTip] = useState<MapTip | null>(null)
   const timer = useRef(0)
 
-  const keepTip = () => window.clearTimeout(timer.current)
+  const keepTip = useCallback(() => window.clearTimeout(timer.current), [])
   const openTip = (next: MapTip) => {
     keepTip()
     setTip(next)
   }
-  const closeTip = () => {
+  const closeTip = useCallback(() => {
     keepTip()
     setTip(null)
-  }
+  }, [keepTip])
   const closeTipSoon = () => {
     keepTip()
     timer.current = window.setTimeout(() => setTip(null), 200)
@@ -288,6 +292,7 @@ function MapView({
   waterSections,
   waterQuarter,
   levelPosts,
+  radiation,
   shown,
   maxBounds,
   padding,
@@ -311,6 +316,13 @@ function MapView({
   const [hoverDistrict, setHoverDistrict] = useState<string | null>(null)
   const [detailLoaded, setDetailLoaded] = useState(false)
   const { tip, tipHandlers, closeTip, keepTip, closeTipSoon } = useMapTip()
+  const radiationMode = !!radiation
+  useEffect(() => {
+    if (radiationMode) {
+      closeTip()
+      setHoverDistrict(null)
+    }
+  }, [radiationMode, closeTip])
   const [dialogPostId, setDialogPostId] = useState<string | null>(null)
   const dialogPost = levelPosts.find((p) => p.post.id === dialogPostId) ?? null
   // Stays mounted after the first open, otherwise the close animation wouldn't play.
@@ -461,7 +473,7 @@ function MapView({
 
   const onMove = (e: MapLayerMouseEvent) => {
     const id = (e.features?.[0]?.properties?.id as string | undefined) ?? null
-    if (id !== hoverDistrict) setHoverDistrict(id)
+    if (!radiation && id !== hoverDistrict) setHoverDistrict(id)
   }
 
   const zoomTo = (lon: number, lat: number, zoom: number) => {
@@ -490,6 +502,7 @@ function MapView({
 
   const onClick = (e: MapLayerMouseEvent) => {
     closeTip()
+    if (radiation) return
     const id = e.features?.[0]?.properties?.id as string | undefined
     const town = id && districtTown.get(id)
     if (town) onSelectTown(town)
@@ -789,13 +802,13 @@ function MapView({
   )
 
   const labelRef = useRef<HTMLSpanElement>(null)
-  const selectedTown = !shown.labels && towns.find((town) => town.id === selectedId)
+  const selectedTown = !radiation && !shown.labels && towns.find((town) => town.id === selectedId)
   useLayoutEffect(() => {
     const label = labelRef.current
     const root = rootRef.current
     const map = mapRef.current?.getMap()
     if (map && label && root) return watchTownLabel(map, root, label)
-  }, [mapInstance, townMarkers, restMarkers, aqiDelta])
+  }, [mapInstance, townMarkers, restMarkers, aqiDelta, selectedTown])
 
   return (
     <div
@@ -1071,10 +1084,31 @@ function MapView({
           </Source>
         )}
 
-        {townMarkers}
-        {restMarkers}
+        {!radiation && townMarkers}
+        {!radiation && restMarkers}
+        {radiation?.posts.map(p => (
+          <Marker key={p.station} longitude={p.lon} latitude={p.lat} style={{ zIndex: Z.towns }}>
+            <button type="button" aria-pressed={radiation.selected?.station === p.station}
+              aria-label={`${townName(p.station)}, ${formatNumber(p.dose_rate, 2)} ${text.radiationUnit}${p.stale ? t(", данные устарели", ", даныя састарэлі") : ""}`}
+              onClick={e => {
+                e.stopPropagation()
+                radiation.onSelect(p.station)
+              }}
+              className="relative cursor-pointer rounded-full border border-map-river-label max-lg:after:absolute max-lg:after:-inset-y-2 max-lg:after:inset-x-0 bg-background px-1.5 py-1 text-xs font-semibold text-foreground tabular-nums shadow-sm hover:ring-2 hover:ring-map-river-label focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:ring-2 aria-pressed:ring-map-river-label lg:px-2 lg:text-sm">
+              {p.stale && (
+                <Clock aria-hidden className="absolute -top-2 -right-1 size-4 rounded-full bg-background text-foreground" />
+              )}
+              {formatNumber(p.dose_rate, 2)}
+              {shown.labels && (
+                <span className="absolute top-full left-1/2 mt-1 -translate-x-1/2 rounded bg-background/90 px-1 text-xs font-medium whitespace-nowrap text-foreground">
+                  {townName(p.station)}
+                </span>
+              )}
+            </button>
+          </Marker>
+        ))}
 
-        {tip && (
+        {!radiation && tip && (
           <Popup
             longitude={tipAt(tip).lon}
             latitude={tipAt(tip).lat}
@@ -1144,7 +1178,7 @@ function MapView({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-4 p-4 lg:flex">
         <div className="pointer-events-auto flex min-w-0 flex-col gap-1.5 lg:ml-[300px]">
           <ScaleBar map={mapInstance} />
-          <p className="hidden truncate text-[11px] text-muted-foreground/80 lg:block">{text.attribution}</p>
+          <p className="hidden truncate text-[11px] text-muted-foreground/80 lg:block">{radiation ? text.baseAttribution : text.attribution}</p>
         </div>
         <div className="pointer-events-auto flex shrink-0 gap-2">
           <button

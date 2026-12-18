@@ -558,6 +558,23 @@ describe("news", () => {
   });
 });
 
+describe("radiation", () => {
+  test("показания открыты для чтения, сайт не может их менять", async () => {
+    for (const collection of ["radiation_readings", "radiation_latest"]) {
+      const path = `/api/collections/${collection}/records`;
+      const { items } = await must(null, "GET", path);
+      // PocketBase rejects writes to views before it checks access rules.
+      const denied = collection === "radiation_latest" ? 400 : 403;
+      for (const who of [null, tok.author, tok.moder, tok.admin]) {
+        assert.equal((await call(who, "POST", path, {})).status, denied);
+        if (items.length) {
+          assert.equal((await call(who, "PATCH", path + "/" + items[0].id, {})).status, denied);
+        }
+      }
+    }
+  });
+});
+
 describe("rivers", () => {
   test("посты и уровни читают все, пишет только cron", async () => {
     for (const collection of ["river_posts", "river_levels"]) {

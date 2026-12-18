@@ -15,6 +15,7 @@ export function districtLabel(name: string): string {
 const townNames: ReadonlyMap<string, string> = new Map([
   ["Брагин", "Брагін"],
   ["Буда-Кошелёво", "Буда-Кашалёва"],
+  ["Василевичи", "Васілевічы"],
   ["Ветка", "Ветка"],
   ["Добруш", "Добруш"],
   ["Ельск", "Ельск"],

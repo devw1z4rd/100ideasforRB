@@ -3,7 +3,21 @@ import type { FactSource } from "./hero"
 
 export type LngLat = { lon: number; lat: number }
 
+export const radiationSource: FactSource = {
+  label: t("Мощность дозы гамма-излучения, мкЗв/ч", "Магутнасць дозы гама-выпраменьвання, мкЗв/г"),
+  title: t("Радиационный контроль и мониторинг", "Радыяцыйны кантроль і маніторынг"),
+  publisher: t("Белгидромет", "Белгідрамет"),
+  url: "https://rad.org.by/monitoring/radiation.html",
+  year: 2026,
+}
+
+const baseAttribution = t(
+  "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · реки и границы стран Natural Earth",
+  "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · рэкі і межы краін Natural Earth",
+)
+
 const mapSources: readonly FactSource[] = [
+  radiationSource,
   {
     label: t("Граница области, районы", "Мяжа вобласці і раёны"),
     title: t(
@@ -221,10 +235,9 @@ export const map = {
   regionAir: t("Города с хорошим воздухом", "Гарады з добрым паветрам"),
   legendTitle: t("Обозначения на карте", "Умоўныя абазначэнні на карце"),
   loading: "Загружаем карту…",
-  attribution: t(
-    "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · реки и границы стран Natural Earth · воздух CAMS / Open-Meteo",
-    "© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles · рэкі і межы краін Natural Earth · паветра CAMS / Open-Meteo",
-  ),
+  radiationUnit: t("мкЗв/ч", "мкЗв/г"),
+  baseAttribution,
+  attribution: baseAttribution + t(" · воздух CAMS / Open-Meteo", " · паветра CAMS / Open-Meteo"),
   bounds: [27.25, 51.26, 31.8, 53.36] as [number, number, number, number],
   maxBounds: [25.8, 50.4, 33.6, 54.3] as [number, number, number, number],
   // Tall screens need more latitude, otherwise the minimum zoom crops the east and west.

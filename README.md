@@ -241,6 +241,7 @@ Run from `back/`:
 ./pocketbase superuser upsert admin@example.com 'change-me-please'
 ./pocketbase seed                                         # reference data from back/seed (idempotent)
 ./pocketbase air-backfill                                 # model history for the current year and at least the past 90 days
+./pocketbase radiation-fetch                              # latest gamma dose rates from Belhydromet after seed
 ./pocketbase river-fetch                                  # gauging stations and 30 days of levels (after seed)
 ./pocketbase hydro-news                                   # latest Belhydromet river reviews
 ./pocketbase serve --http 127.0.0.1:8090
@@ -472,6 +473,7 @@ Third-party data and code used by the project:
 - Vector tiles: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles.
 - Geographic names and coordinates: [GeoNames](https://www.geonames.org/), CC BY 4.0.
 - Rivers and borders: [Natural Earth](https://www.naturalearthdata.com/), public domain.
+- Gamma dose rates: [Belhydromet radiation monitoring](https://rad.org.by/monitoring/radiation.html). A direct link is required when using these materials.
 - River levels and hydrological reviews: [Belhydromet](https://belgidromet.by/) ([pogoda.by](https://pogoda.by/)). The sources are cited on the site as their terms require.
 - Emissions: [Belstat](https://www.belstat.gov.by/), open data portal and statistical publications.
 - Chart components: vendored from [bklit](https://ui.bklit.com). Pattern components are derived from visx (MIT, see `front/src/components/charts/patterns/LICENSE-visx-pattern`).

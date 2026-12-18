@@ -1,5 +1,13 @@
 [
   {
+    "title": "Белгидромет: мощность дозы гамма-излучения",
+    "publisher": "Белгидромет",
+    "url": "https://rad.org.by/monitoring/radiation.html",
+    "license": "При использовании материалов обязательна прямая ссылка на сайт Белгидромета",
+    "accessed_at": "2026-12-18",
+    "kind": "official"
+  },
+  {
     "title": "Open-Meteo Air Quality API (CAMS)",
     "publisher": "Open-Meteo; Copernicus Atmosphere Monitoring Service",
     "url": "https://open-meteo.com/en/docs/air-quality-api",

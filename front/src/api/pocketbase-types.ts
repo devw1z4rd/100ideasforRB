@@ -20,6 +20,8 @@ export const Collections = {
 	Enterprises: "enterprises",
 	News: "news",
 	Places: "places",
+	RadiationLatest: "radiation_latest",
+	RadiationReadings: "radiation_readings",
 	ReportEvents: "report_events",
 	ReportSubscriptions: "report_subscriptions",
 	Reports: "reports",
@@ -290,6 +292,26 @@ export type PlacesRecord = {
 	updated: IsoAutoDateString
 }
 
+export type RadiationLatestRecord = {
+	dose_rate?: number
+	id: string
+	lat: number
+	lon: number
+	observed_at: IsoDateString
+	source: RecordIdString
+	station: string
+}
+
+export type RadiationReadingsRecord = {
+	dose_rate?: number
+	id: string
+	lat: number
+	lon: number
+	observed_at: IsoDateString
+	source: RecordIdString
+	station: string
+}
+
 export type ReportEventsRecord = {
 	actor?: RecordIdString
 	comment?: string
@@ -493,6 +515,8 @@ export type EmissionStatsResponse<Texpand = unknown> = Required<EmissionStatsRec
 export type EnterprisesResponse<Texpand = unknown> = Required<EnterprisesRecord> & BaseSystemFields<Texpand>
 export type NewsResponse<Texpand = unknown> = Required<NewsRecord> & BaseSystemFields<Texpand>
 export type PlacesResponse<Texpand = unknown> = Required<PlacesRecord> & BaseSystemFields<Texpand>
+export type RadiationLatestResponse<Texpand = unknown> = Required<RadiationLatestRecord> & BaseSystemFields<Texpand>
+export type RadiationReadingsResponse<Texpand = unknown> = Required<RadiationReadingsRecord> & BaseSystemFields<Texpand>
 export type ReportEventsResponse<Texpand = unknown> = Required<ReportEventsRecord> & BaseSystemFields<Texpand>
 export type ReportSubscriptionsResponse<Texpand = unknown> = Required<ReportSubscriptionsRecord> & BaseSystemFields<Texpand>
 export type ReportsResponse<Tauto_check = unknown, Texpand = unknown> = Required<ReportsRecord<Tauto_check>> & BaseSystemFields<Texpand>
@@ -519,6 +543,8 @@ export type CollectionRecords = {
 	enterprises: EnterprisesRecord
 	news: NewsRecord
 	places: PlacesRecord
+	radiation_latest: RadiationLatestRecord
+	radiation_readings: RadiationReadingsRecord
 	report_events: ReportEventsRecord
 	report_subscriptions: ReportSubscriptionsRecord
 	reports: ReportsRecord
@@ -544,6 +570,8 @@ export type CollectionResponses = {
 	enterprises: EnterprisesResponse
 	news: NewsResponse
 	places: PlacesResponse
+	radiation_latest: RadiationLatestResponse
+	radiation_readings: RadiationReadingsResponse
 	report_events: ReportEventsResponse
 	report_subscriptions: ReportSubscriptionsResponse
 	reports: ReportsResponse

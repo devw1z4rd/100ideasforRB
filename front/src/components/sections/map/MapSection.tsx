@@ -6,6 +6,7 @@ import { useAirDaily, useLatestAir } from "@/api/air"
 import { useBorders, useOblast, useRivers } from "@/api/geo"
 import { parsePbDate } from "@/api/dates"
 import { track } from "@/api/track"
+import { useRadiation } from "@/api/radiation"
 import { usePlaces } from "@/api/places"
 import { useAirPoints, useDistrictGeometry } from "@/api/reference"
 import { useReports, useReportsRealtime } from "@/api/reports"
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils"
 import { useSelectedTown } from "@/lib/useSelectedTown"
 import { latestQuarter, quarterLabel, sections as waterSectionsOf } from "@/lib/water"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
+import { MapMode, RadiationPanel } from "./RadiationPanel"
 import { MapPreview } from "./MapPreview"
 import { MobileMapActions, MobileMapSummary } from "./MobileMap"
 
@@ -74,6 +76,15 @@ export function MapSection(section: Props) {
     [select, points.data],
   )
   const showReading = !desktop && picked !== null && picked === selectedId
+  const [radiationMode, setRadiationMode] = useState(false)
+  const [station, setStation] = useState("")
+  const radiation = useRadiation(radiationMode)
+  const posts = radiation.data ?? []
+  const layer = radiationMode ? {
+    posts,
+    selected: posts.find(p => p.station === station) ?? posts.find(p => p.station === "Гомель") ?? posts[0],
+    onSelect: setStation,
+  } : undefined
   const shown = useMemo(
     () => ({ air: true, reports: true, rivers: true, labels: desktop, districts: true }),
     [desktop],
@@ -291,6 +302,7 @@ export function MapSection(section: Props) {
                 levelPosts={levelPosts}
                 waterQuarter={waterQuarter ? quarterLabel(waterQuarter) : ""}
                 shown={shown}
+                radiation={layer}
                 maxBounds={maxBounds}
                 padding={padding}
                 skipIntro={!desktop || preview}
@@ -298,9 +310,13 @@ export function MapSection(section: Props) {
               />
             </Suspense>
           )}
-          {!desktop && <MobileMapActions />}
+          {!desktop && !layer && <MobileMapActions />}
+          {mapShown && <MapMode active={radiationMode} onChange={setRadiationMode} />}
         </div>
-        {desktop ? (
+        {layer ? (
+          <RadiationPanel layer={layer} loading={radiation.isFetching} error={radiation.isError}
+            retry={() => void radiation.refetch()} />
+        ) : desktop ? (
           <>
             {townCard && (
               <m.div className="absolute top-4 right-4 w-[340px]" {...panelMotion("right", 0.12)}>
