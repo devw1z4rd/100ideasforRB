@@ -81,7 +81,6 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-        {mode === "register" && <p className="mt-6 text-sm text-fg-secondary">{text.lead}</p>}
         <TelegramLogin key={mode} register={mode === "register"} disabled={busy} />
 
         <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
@@ -229,8 +228,8 @@ function TelegramLogin({ disabled, register }: { disabled: boolean; register: bo
             {unavailable
               ? t("Telegram временно недоступен", "Telegram часова недаступны")
               : register
-                ? t("Без почты и пароля. Код для входа и уведомления об обращениях будут приходить в бот.",
-                    "Без пошты і пароля. Код для ўваходу і апавяшчэнні пра звароты будуць прыходзіць у бот.")
+                ? t("Код для входа и уведомления об обращениях будут приходить в бот",
+                    "Код для ўваходу і апавяшчэнні пра звароты будуць прыходзіць у бот")
                 : t("Для аккаунтов, связанных с Telegram", "Для акаўнтаў, звязаных з Telegram")}
           </p>
         </>
