@@ -43,7 +43,8 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
   const byChat = (app, chat) => app.findRecordsByFilter("users", "telegram_id = {:chat}", "", 1, 0, { chat })[0]
   const disconnect = (app, user) => {
     store.remove(key(user.id))
-    user.set("telegram_id", "")
+    // Keep the only sign-in method when a Telegram-only user stops notifications.
+    if (user.email()) user.set("telegram_id", "")
     user.set("telegram_linked_at", "")
     app.save(user)
   }
@@ -78,13 +79,18 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
     if (action === "login") {
       if (!enabled || typeof body.token !== "string" || !/^login_[a-f0-9]{48}$/.test(body.token)) return conflict()
       const loginKey = key(body.token)
-      if (!store.has(loginKey)) return conflict()
+      const challenge = pending(body.token)
+      if (!challenge || challenge.digest) return conflict()
+      const register = challenge.register
       const user = byChat(e.app, chat)
-      if (!user || !user.getString("telegram_linked_at") || user.id === botId) {
+      if (register && user) return e.json(200, { registered: true })
+      if (!register && (!user || (!user.getString("telegram_linked_at") && user.email()) || user.id === botId)) {
         return e.json(200, { linked: false })
       }
       const code = $security.randomStringWithAlphabet(6, "0123456789")
-      const version = $security.sha256(user.tokenKey())
+      const account = register ? { register: true } : {
+        id: user.id, since: user.getString("telegram_linked_at"), version: $security.sha256(user.tokenKey()),
+      }
       const digest = $security.sha256(loginKey + code)
       let issued = false
       store.setFunc(loginKey, (raw) => {
@@ -92,10 +98,10 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
         const request = JSON.parse(raw)
         if (request.expires <= Date.now() || request.digest) return raw
         issued = true
-        return JSON.stringify({ id: user.id, chat, since: user.getString("telegram_linked_at"),
-          digest, version, attempts: 5, expires: Date.now() + 300000 })
+        return JSON.stringify({ ...account, chat,
+          digest, attempts: 5, expires: Date.now() + 300000 })
       })
-      return issued ? e.json(200, { linked: true, code }) : conflict()
+      return issued ? e.json(200, register ? { register: true, code } : { linked: true, code }) : conflict()
     }
     if (action === "subscribe") {
       const result = guest.subscribe(e.app, body.token, chat)
@@ -107,15 +113,19 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
       return e.json(200, {})
     }
     if (action === "stop") {
+      let telegramOnly = false
       e.app.runInTransaction((app) => {
         guest.stop(app, chat)
         for (const k of store.keys()) {
           if (k.startsWith("telegram:") && pending(k.slice(9))?.chat === chat) store.remove(k)
         }
         const user = byChat(app, chat)
-        if (user) disconnect(app, user)
+        if (user) {
+          telegramOnly = !user.email()
+          disconnect(app, user)
+        }
       })
-      return e.json(200, {})
+      return e.json(200, { telegramOnly })
     }
     if (!enabled || !/^[a-z0-9]{15}_[A-Za-z0-9]{32}$/.test(body.token || "")) return conflict()
     const id = body.token.slice(0, 15)
@@ -136,8 +146,14 @@ routerAdd("POST", "/api/eco/telegram/{action}", (e) => {
   const id = e.auth.id
   const challenge = pending(id)
   if (action === "status") {
-    return e.json(200, { enabled, linked: linked(e.auth), name: challenge?.name || "",
+    return e.json(200, { enabled, linked: linked(e.auth), telegramOnly: linked(e.auth) && !e.auth.email(),
+      notifications: !!e.auth.getString("telegram_linked_at"), name: challenge?.name || "",
       expires: challenge?.expires || 0 })
+  }
+  if (action === "resume" && enabled && linked(e.auth) && !e.auth.email()) {
+    e.auth.set("telegram_linked_at", new Date().toISOString())
+    e.app.save(e.auth)
+    return e.json(200, {})
   }
   if (action === "disconnect") {
     e.app.runInTransaction((app) => disconnect(app, app.findRecordById("users", id)))

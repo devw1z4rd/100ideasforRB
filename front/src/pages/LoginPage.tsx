@@ -81,7 +81,8 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-        {mode === "login" ? <TelegramLogin disabled={busy} /> : <p className="mt-6 text-sm text-fg-secondary">{text.lead}</p>}
+        {mode === "register" && <p className="mt-6 text-sm text-fg-secondary">{text.lead}</p>}
+        <TelegramLogin key={mode} register={mode === "register"} disabled={busy} />
 
         <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
           {mode === "register" && (
@@ -142,12 +143,12 @@ export function LoginPage() {
   )
 }
 
-function TelegramLogin({ disabled }: { disabled: boolean }) {
+function TelegramLogin({ disabled, register }: { disabled: boolean; register: boolean }) {
   const [verifier, setVerifier] = useState("")
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const start = useTelegramLoginStart(Boolean(verifier))
+  const start = useTelegramLoginStart(Boolean(verifier), register)
   const request = start.data?.enabled && !disabled ? start.data : null
   const unavailable = !start.isPending && !start.data?.enabled
 
@@ -195,7 +196,7 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="h-11" disabled={busy || disabled || code.length !== 6}>
-            {t("Войти по коду", "Увайсці па кодзе")}
+            {register ? t("Создать аккаунт", "Стварыць акаўнт") : t("Войти по коду", "Увайсці па кодзе")}
           </Button>
           <Button type="button" variant="ghost" disabled={busy || start.isFetching} onClick={async () => {
             const result = await start.refetch()
@@ -218,13 +219,19 @@ function TelegramLogin({ disabled }: { disabled: boolean }) {
               aria-busy={start.isPending}
               onClick={() => request && setVerifier(request.verifier)}
             >
-              <Send aria-hidden />{t("Войти через Telegram", "Увайсці праз Telegram")}
+              <Send aria-hidden />
+              {register
+                ? t("Регистрация через Telegram", "Рэгістрацыя праз Telegram")
+                : t("Войти через Telegram", "Увайсці праз Telegram")}
             </a>
           </Button>
           <p className="mt-2 text-center text-xs text-muted-foreground" aria-live="polite">
             {unavailable
-              ? t("Вход через Telegram временно недоступен", "Уваход праз Telegram часова недаступны")
-              : t("Если вы уже подключили Telegram в профиле", "Калі вы ўжо падключылі Telegram у профілі")}
+              ? t("Telegram временно недоступен", "Telegram часова недаступны")
+              : register
+                ? t("Без почты и пароля. Код для входа и уведомления об обращениях будут приходить в бот.",
+                    "Без пошты і пароля. Код для ўваходу і апавяшчэнні пра звароты будуць прыходзіць у бот.")
+                : t("Для аккаунтов, связанных с Telegram", "Для акаўнтаў, звязаных з Telegram")}
           </p>
         </>
       )}

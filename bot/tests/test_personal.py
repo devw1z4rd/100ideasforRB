@@ -49,6 +49,19 @@ class PersonalNotifications(IsolatedAsyncioTestCase):
         self.assertIn("не привязан", message.answer.await_args.args[0])
         self.assertIsNone(message.answer.await_args.kwargs["reply_markup"])
 
+    async def test_telegram_registration(self):
+        message = SimpleNamespace(chat=SimpleNamespace(id=42), from_user=SimpleNamespace(id=42), answer=AsyncMock())
+        cmd = SimpleNamespace(command="start", args="login_test")
+        settings = SimpleNamespace(site_url=self.site)
+        self.pb.telegram.return_value = {"register": True, "code": "001234"}
+        await personal_command(message, cmd, self.pb, settings)
+        self.assertIn("Код для регистрации", message.answer.await_args.args[0])
+        self.assertEqual(message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0].copy_text.text, "001234")
+        self.pb.telegram.return_value = {"registered": True}
+        await personal_command(message, cmd, self.pb, settings)
+        self.assertIn("уже привязан", message.answer.await_args.args[0])
+        self.assertIsNone(message.answer.await_args.kwargs["reply_markup"])
+
     async def test_guest_start_and_unsubscribe(self):
         message = SimpleNamespace(chat=SimpleNamespace(id=42), from_user=SimpleNamespace(id=42), answer=AsyncMock())
         cmd = SimpleNamespace(command="start", args="g_challenge")

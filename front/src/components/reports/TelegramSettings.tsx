@@ -13,7 +13,9 @@ export function TelegramSettings({ userId }: { userId: string }) {
   const url = change.data?.url
   const Icon = linked ? BellRing : Bell
   const description = linked
-    ? t("Можно входить по коду из бота и получать уведомления об обращениях.", "Можна ўваходзіць па кодзе з бота і атрымліваць апавяшчэнні пра звароты.")
+    ? data.notifications
+      ? t("Можно входить по коду из бота и получать уведомления об обращениях.", "Можна ўваходзіць па кодзе з бота і атрымліваць апавяшчэнні пра звароты.")
+      : t("Уведомления отключены. Вы по-прежнему можете войти через Telegram.", "Апавяшчэнні адключаны. Вы па-ранейшаму можаце ўвайсці праз Telegram.")
     : data?.name
       ? t(`Разрешить вход через ${data.name}? Подтвердите, только если это ваш Telegram.`, `Дазволіць уваход праз ${data.name}? Пацвердзіце, толькі калі гэта ваш Telegram.`)
       : pending && url
@@ -48,7 +50,14 @@ export function TelegramSettings({ userId }: { userId: string }) {
             {pending ? t("Новая ссылка", "Новая спасылка") : t("Подключить", "Падключыць")}
           </Button>
         ))}
-        {(linked || pending) && (
+        {data?.telegramOnly ? (
+          <Button variant="outline" disabled={change.isPending}
+            onClick={() => change.mutate(data.notifications ? "disconnect" : "resume")}>
+            {data.notifications
+              ? t("Отключить уведомления", "Адключыць апавяшчэнні")
+              : t("Включить уведомления", "Уключыць апавяшчэнні")}
+          </Button>
+        ) : (linked || pending) && (
           <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate("disconnect")}>
             {linked ? t("Отключить", "Адключыць") : t("Отменить", "Скасаваць")}
           </Button>

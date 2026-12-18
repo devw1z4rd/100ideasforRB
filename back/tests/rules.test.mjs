@@ -189,6 +189,44 @@ describe("Telegram", () => {
     assert.deepEqual((await post(bot, "recipient", { event: accepted.id })).data, {});
     assert.equal((await post(bot, "stop", { chat })).status, 200);
     assert.equal(await status(), "available");
+
+    const signup = async () => {
+      const start = await must(null, "POST", "/api/eco/telegram-login/start", { register: true });
+      const token = new URL(start.url).searchParams.get("start");
+      const result = await post(bot, "login", { chat, token });
+      assert.equal(result.status, 200);
+      return { verifier: start.verifier, ...result.data };
+    };
+    const first = await signup();
+    assert.equal(first.register, true);
+    assert.match(first.code, /^\d{6}$/);
+    const second = await signup();
+    const wrong = first.code === "000000" ? "000001" : "000000";
+    assert.equal((await verify({ ...first, code: wrong })).status, 400);
+    const registered = await verify({ verifier: first.verifier, code: first.code });
+    assert.equal(registered.status, 200, JSON.stringify(registered.data));
+    const { record, token: session } = registered.data;
+    created.push(["users", record.id]);
+    assert.equal(record.role, "user");
+    assert.ok(!record.email);
+    assert.equal((await verify(first)).status, 400);
+    assert.equal((await verify(second)).status, 400);
+    assert.equal((await signup()).registered, true);
+    assert.equal((await post(session, "status")).data.telegramOnly, true);
+    assert.equal((await post(bot, "stop", { chat })).data.telegramOnly, true);
+    assert.equal((await post(session, "status")).data.notifications, false);
+    assert.equal((await verify(await startLogin())).data.record.id, record.id);
+    assert.equal((await post(session, "resume")).status, 200);
+    assert.equal((await post(session, "status")).data.notifications, true);
+    assert.equal((await post(session, "disconnect")).status, 200);
+    assert.equal((await verify(await startLogin())).data.record.id, record.id);
+  });
+
+  test("публичная регистрация без Telegram по-прежнему требует почту", async () => {
+    const password = "testpassword123";
+    const res = await call(null, "POST", "/api/collections/users/records", { password, passwordConfirm: password });
+    if (res.ok) created.push(["users", res.data.id]);
+    assert.equal(res.status, 400);
   });
 });
 

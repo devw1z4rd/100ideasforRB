@@ -1,17 +1,19 @@
 # Telegram moderation and personal notifications
 
-## Telegram sign-in and personal notifications
+## Telegram registration, sign-in and personal notifications
 
 Apply the PocketBase migrations and set two environment variables on the **PocketBase service** before restarting it.
 
 - `TELEGRAM_BOT_USER_ID` is the PocketBase `users` record ID of the dedicated moderator account used by the bot (`PB_MODERATOR_EMAIL`). Only this account can exchange challenges and look up notification recipients.
 - `TELEGRAM_BOT_USERNAME` is the public bot username without `@`. Keep the Telegram token exclusively in the bot configuration.
 
-Run the existing bot once in normal mode. In `/me`, select «Подключить», open the bot in a private chat, press Start, then confirm the displayed Telegram account on the website. Links expire after five minutes or a PocketBase restart. The profile hides the connection option when configuration is absent.
+New users can select «Регистрация через Telegram» on the registration tab of `/login`. Start the bot in a private chat, copy the code and confirm it in the original tab. PocketBase creates a regular user without an email address only after confirmation. A chat already linked to an account must use sign-in instead.
+
+For existing email accounts, run the bot in normal mode. In `/me`, select «Подключить», open the bot in a private chat, press Start, then confirm the displayed Telegram account on the website. Links expire after five minutes or a PocketBase restart. The profile hides the connection option when configuration is absent.
 
 Once linked, select «Войти через Telegram» on `/login` and press Start in the private chat. Enter the six-digit code in the original browser tab. Each code lasts five minutes and allows five attempts. A PocketBase restart invalidates pending requests. The flow uses the existing bot account and environment variables. Guest subscriptions alone do not enable sign-in or create accounts.
 
-Profile notifications cover status changes after confirmation for reports owned by the account. Disconnect in the profile to stop these notifications and disable Telegram sign-in.
+Profile notifications cover status changes after confirmation for reports owned by the account. For email accounts, disconnecting in the profile or sending `/stop` disables Telegram sign-in. For Telegram-only accounts, these actions stop notifications and keep sign-in available. Notifications can be resumed in the profile.
 
 Guests can subscribe from a report's private link. The website verifies the report key before issuing a single-use Telegram link valid for five minutes. Start in a private chat immediately subscribes that chat to the report. One chat can follow multiple reports, with one subscriber per anonymous report. The locked `report_subscriptions` collection stores the chat ID and subscription time. Status messages contain the private report URL. Use «Отписаться от обращения» to stop updates for one report.
 

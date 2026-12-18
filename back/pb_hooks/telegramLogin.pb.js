@@ -19,7 +19,8 @@ routerAdd("POST", "/api/eco/telegram-login/start", (e) => {
   if (limited) return e.json(429, { error: "rate_limit" })
   const verifier = $security.randomString(48)
   const token = "login_" + $security.sha256(verifier).slice(0, 48)
-  e.app.store().set("telegram:" + token, JSON.stringify({ expires: Date.now() + 300000 }))
+  const register = e.requestInfo().body.register === true
+  e.app.store().set("telegram:" + token, JSON.stringify({ register, expires: Date.now() + 300000 }))
   return e.json(200, { enabled: true, url: "https://t.me/" + username + "?start=" + token, verifier })
 })
 
@@ -42,6 +43,20 @@ routerAdd("POST", "/api/eco/telegram-login/verify", (e) => {
     return JSON.stringify(request)
   })
   if (!approved) return invalid()
+  if (approved.register) {
+    let created = null
+    e.app.runInTransaction((app) => {
+      const existing = app.findRecordsByFilter("users", "telegram_id = {:chat}", "", 1, 0, { chat: approved.chat })
+      if (existing.length) return
+      const user = new Record(app.findCollectionByNameOrId("users"))
+      user.setRandomPassword()
+      user.set("telegram_id", approved.chat)
+      user.set("telegram_linked_at", new Date().toISOString())
+      app.save(user)
+      created = user
+    })
+    return created ? $apis.recordAuthResponse(e, created, "telegram") : invalid()
+  }
   const user = e.app.findRecordById("users", approved.id)
   if (user.getString("telegram_id") !== approved.chat ||
       user.getString("telegram_linked_at") !== approved.since ||

@@ -254,7 +254,7 @@ export function ReportNewPage() {
 
         <p className="text-[13px] text-muted-foreground">
           {user ? (
-            text.asUser(user.name || user.email)
+            text.asUser(user.name || user.email || "Telegram")
           ) : (
             <>
               {text.anonymous}{" "}

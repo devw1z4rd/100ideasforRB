@@ -48,19 +48,24 @@ async def personal_command(message: Message, command: CommandObject, pocketbase:
     markup = None
     try:
         if command.command == "stop":
-            await pocketbase.telegram("stop", chat=chat)
-            text = "Вход через Telegram и все уведомления отключены. Подключить Telegram снова можно в профиле."
+            result = await pocketbase.telegram("stop", chat=chat)
+            text = ("Уведомления отключены. Вход через Telegram сохранён, это ваш единственный способ входа."
+                    if result.get("telegramOnly") else
+                    "Вход через Telegram и все уведомления отключены. Подключить Telegram снова можно в профиле.")
         elif login:
             result = await pocketbase.telegram("login", chat=chat, token=command.args)
-            if result["linked"]:
+            if result.get("registered"):
+                text = "Этот Telegram уже привязан к аккаунту. На сайте выберите «Вход» и войдите через Telegram."
+            elif result.get("linked") or result.get("register"):
+                purpose = "регистрации" if result.get("register") else "входа"
                 markup = InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Скопировать код", copy_text=CopyTextButton(text=result["code"]))
                 ]])
-                text = (f"Код для входа на {settings.site_url}\n\n{result['code']}\n\n"
-                        "Вставьте код в той вкладке, где начали вход. Код действует 5 минут. "
-                        "Никому не сообщайте код. Если вы не запрашивали вход, проигнорируйте сообщение.")
+                text = (f"Код для {purpose} на {settings.site_url}\n\n{result['code']}\n\n"
+                        "Вставьте код в той вкладке, где запросили код. Код действует 5 минут. "
+                        "Никому не сообщайте код. Если вы не запрашивали код, проигнорируйте сообщение.")
             else:
-                text = (f"Этот Telegram не привязан к аккаунту. Войдите по почте и подключите Telegram "
+                text = (f"Этот Telegram не привязан к аккаунту. Зарегистрируйтесь через Telegram или войдите по почте и подключите Telegram "
                         f"в профиле.\n{profile}")
         elif guest:
             result = await pocketbase.telegram("subscribe", chat=chat, token=command.args)

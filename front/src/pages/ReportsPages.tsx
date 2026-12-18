@@ -117,7 +117,7 @@ export function MePage() {
   return (
     <Container className="py-10 md:py-16">
       <h1 className={h1}>{user.name || mePage.title}</h1>
-      <p className="mt-3 text-muted-foreground">{user.email}</p>
+      {user.email && <p className="mt-3 text-muted-foreground">{user.email}</p>}
       <div className="mt-6 flex flex-wrap gap-2">
         <Button asChild size="lg">
           <Link to={cta.to}>{mePage.newReport}</Link>

@@ -4,10 +4,10 @@ import type { UsersResponse } from "./pocketbase-types"
 
 type LoginRequest = { enabled: false } | { enabled: true; url: string; verifier: string }
 
-export function useTelegramLoginStart(waiting: boolean) {
+export function useTelegramLoginStart(waiting: boolean, register: boolean) {
   return useQuery({
-    queryKey: ["telegram", "login"],
-    queryFn: () => pb.send<LoginRequest>("/api/eco/telegram-login/start", { method: "POST", cache: "no-store" }),
+    queryKey: ["telegram", "login", register],
+    queryFn: () => pb.send<LoginRequest>("/api/eco/telegram-login/start", { method: "POST", body: { register }, cache: "no-store" }),
     enabled: !waiting,
     staleTime: 240_000,
     refetchInterval: waiting ? false : 240_000,
@@ -25,8 +25,8 @@ export async function verifyTelegramLogin(verifier: string, code: string) {
   pb.authStore.save(auth.token, auth.record)
 }
 
-type TelegramStatus = { enabled: boolean; linked: boolean; name: string; expires: number }
-type Action = "connect" | "confirm" | "disconnect"
+type TelegramStatus = { enabled: boolean; linked: boolean; telegramOnly: boolean; notifications: boolean; name: string; expires: number }
+type Action = "connect" | "confirm" | "disconnect" | "resume"
 
 export function useTelegram(userId: string) {
   const client = useQueryClient()

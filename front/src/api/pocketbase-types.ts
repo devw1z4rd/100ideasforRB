@@ -402,7 +402,7 @@ export type UsersRoleOptions = typeof UsersRoleOptions[keyof typeof UsersRoleOpt
 export type UsersRecord = {
 	avatar?: FileNameString
 	created: IsoAutoDateString
-	email: string
+	email?: string
 	emailVisibility?: boolean
 	id: string
 	name?: string
