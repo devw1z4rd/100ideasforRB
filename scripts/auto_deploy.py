@@ -32,10 +32,14 @@ def changed(comparison):
     return [part for path, part in PATHS.items() if any(n == path or n.startswith(path + "/") for n in names)]
 
 
-def verified(run, branch, revision):
+def matches(run, branch, revision):
     return (run["event"] in ("push", "workflow_dispatch") and run["head_branch"] == branch
-            and run["head_sha"] == revision and run["head_repository"]["full_name"] == REPO
-            and run["path"] == ".github/workflows/ci.yml" and run["conclusion"] == "success")
+            and run["head_sha"] == revision and (run.get("head_repository") or {}).get("full_name") == REPO
+            and run["path"] == ".github/workflows/ci.yml")
+
+
+def verified(run, branch, revision):
+    return matches(run, branch, revision) and run["conclusion"] == "success"
 
 
 def download(target, digest, parts):
@@ -60,7 +64,7 @@ def download(target, digest, parts):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def main():
+def poll():
     branch = api("")["default_branch"]
     head = prod.checked(api("/commits/HEAD")["sha"])
     current = prod.current()
@@ -70,15 +74,38 @@ def main():
             MARK.write_text(head)
         return
     runs = api("/actions/workflows/ci.yml/runs?head_sha=" + head)["workflow_runs"]
-    run = next((r for r in runs if verified(r, branch, head)), None)
-    if not run:
+    run = max((r for r in runs if matches(r, branch, head)), key=lambda r: int(r["id"]), default=None)
+    if not run or not run["conclusion"]:
         print("Awaiting successful CI for", head)
         return
+    run_id = int(run["id"])
+    url = f"https://github.com/{REPO}/actions/runs/{run_id}"
+    if not verified(run, branch, head):
+        if run["conclusion"] != "cancelled":
+            prod.release_event(f"ci:{run_id}:{run.get('run_attempt', 1)}",
+                               f"🔴 CI/CD · сборка {head[:8]} не прошла проверки\n{url}")
+        return
+    try:
+        deploy(run, current, head, url)
+    except Exception:
+        prod.release_event("deploy:" + head, f"🔴 Не удалось опубликовать {head[:8]} · проверьте eco-deploy\n{url}")
+        raise
+
+
+def deploy(run, current, head, url):
     jobs = api("/actions/runs/" + str(int(run["id"])) + "/jobs")["jobs"]
     digest, = [j["name"][6:] for j in jobs if j["conclusion"] == "success"
                and re.fullmatch("Stage [0-9a-f]{64}", j["name"])]
-    parts = changed(api("/compare/" + current + "..." + head))
-    if parts:
+    comparison = api("/compare/" + current + "..." + head)
+    try:
+        parts = changed(comparison)
+    except ValueError:
+        prod.release_event("deploy:" + head, f"🟡 Сборка {head[:8]} готова · нужна ручная проверка перед деплоем\n{url}")
+        raise
+    if not parts:
+        prod.release_event("build:" + head, f"✅ Сборка {head[:8]} прошла проверки · публикация не требуется\n{url}")
+    else:
+        prod.release_event("build:" + head, f"✅ Сборка {head[:8]} прошла проверки\n{url}")
         uid = uuid.uuid4().hex
         target = prod.HOME / ("eco-" + uid + ".tgz")
         try:
@@ -92,4 +119,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    poll()

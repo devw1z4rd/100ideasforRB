@@ -93,8 +93,9 @@ class ReleaseTest(unittest.TestCase):
     @patch.object(prod, "stop")
     def test_http_failure_restores_both_components(self, stop, start, verify):
         hooks = self.open_data()
-        with self.assertRaisesRegex(RuntimeError, "catalog failed"):
+        with patch.object(prod, "release_event") as alert, self.assertRaisesRegex(RuntimeError, "catalog failed"):
             prod.publish(self.old, self.new, self.archive, self.digest, ["site", "hooks"])
+        self.assertIn("автоматический откат", alert.call_args.args[1])
         self.assertEqual(prod.current(), self.old)
         self.assertEqual((hooks / "home.pb.js").read_text(), "old")
         self.assertEqual((self.site / "sw.js").read_text(), "old")

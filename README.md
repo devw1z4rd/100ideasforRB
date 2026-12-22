@@ -423,7 +423,13 @@ Run `python -B -m unittest discover -s scripts` with Python 3.12+ for isolated d
 
 The public [source status](https://ecogomel.by/status) reports publication times for continuously updated datasets. The fire feed uses its snapshot time, including weeks without detections. Freshness limits are operational thresholds in `back/pb_hooks/lib/sourceStatus.js`. The time of a successful import can differ from the date of the latest observation. Manually maintained sources and their publication periods are listed on `/data`.
 
-Run ` .\scripts\metrics.ps1 -Hours 24` from the deployment PC to inspect hourly history, last cron completions and alert state. The private SQLite history in `/var/lib/eco-watch` retains 90 days of minute samples. CPU is measured between ticks, RAM uses available memory, SSD measures used space on the PocketBase volume, and swap uses the allocated capacity.
+Run `.\scripts\metrics.ps1 -Hours 24` from the deployment PC to inspect hourly history, last cron completions and alert state. The private SQLite history in `/var/lib/eco-watch` retains 90 days of minute samples. CPU is measured between ticks, RAM uses available memory, SSD measures used space on the PocketBase volume, and swap uses the allocated capacity.
+
+The production SSH jail in `/etc/fail2ban/jail.d/eco-sshd.local` uses the systemd journal and `sshd[publickey=any]`. Five failures within 600 seconds block SSH from that IP for 600 seconds. Inspect with `fail2ban-client status sshd`. The two authorized keys belong to the desktop and laptop profiles. Key possession determines access, so keep each private key on its own device.
+
+PocketBase caps serialized log details at 4096 bytes on startup, preserving smaller configured limits. Routine successful anonymous health checks and selected public data reads skip the activity log. Failed requests and job completion logs remain available. Production retains five days of logs. This is a per-entry limit, not a file size quota.
+
+The default-branch poller queues CI results for the current head, commit IDs, deployment outcomes and verified rollbacks in `/var/lib/eco-deploy/events.db`. The separate `eco-release-alerts.timer` retries Telegram delivery every minute. It uses the report group and never passes bot credentials to the deploy process. Inspect with `journalctl -u eco-release-alerts -u eco-deploy`. Rapid pushes can supersede an earlier build between polls.
 
 | Signal | Trigger |
 | --- | --- |

@@ -1,0 +1,16 @@
+[Unit]
+Description=Send queued EcoGomel CI and deployment notifications
+After=network-online.target eco-deploy.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eco-watch.env
+StateDirectory=eco-deploy
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+TimeoutStartSec=25s
+ExecStart=/usr/bin/python3 -B /opt/eco-ops/release_alerts.py

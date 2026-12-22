@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tarfile
@@ -19,6 +21,19 @@ ENV = Path("/etc/eco-analytics/pb.env")
 URL = "https://ecogomel.by"
 CADDY = Path("/etc/caddy/Caddyfile")
 PARTS = {"site", "hooks", "migrations", "seed", "bot", "requirements", "caddy"}
+EVENTS = Path("/var/lib/eco-deploy/events.db")
+
+
+def release_event(key, text):
+    # This file also runs standalone over SSH. Never let a notification trigger rollback.
+    if not EVENTS.parent.is_dir() or APP != Path("/srv/eco"):
+        return
+    try:
+        with closing(sqlite3.connect(EVENTS, timeout=1)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, message TEXT, sent INTEGER)")
+            db.execute("INSERT OR IGNORE INTO events VALUES(?,?,NULL)", (key, text))
+    except sqlite3.Error:
+        print("Could not queue release notification", file=sys.stderr)
 
 
 def paths():
@@ -341,8 +356,10 @@ def publish(expected, target, archive=None, digest=None, parts=None, keep_schema
                 start(parts)
                 verify()
                 print("Release failed. Restored code:", expected)
+                release_event("deploy:" + target, f"🟠 Ошибка деплоя {target[:8]} · автоматический откат до {expected[:8]} прошёл проверку")
             except BaseException:
                 print("Recovery needs attention. Retained staging directory:", work)
+                release_event("recovery:" + target, f"🔴 Сбой отката {target[:8]} · проверьте сервер вручную")
                 work = None
                 raise
             raise
@@ -350,6 +367,8 @@ def publish(expected, target, archive=None, digest=None, parts=None, keep_schema
         if work and work.exists():
             shutil.rmtree(work)
     print("Live:", target, "  previous:", expected, "  components:", *parts)
+    action = "🟢 Деплой прошёл проверку" if archive else "↩️ Ручной откат выполнен"
+    release_event(f"live:{time.time_ns()}", f"{action} · {expected[:8]} → {target[:8]} · {', '.join(parts)}")
 
 
 def main(action, *args):
