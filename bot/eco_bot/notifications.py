@@ -6,11 +6,10 @@ from aiogram.exceptions import TelegramAPIError, TelegramMigrateToChat, Telegram
 
 from .delivery_state import PendingPhotos, ReportCard
 from .photos import send_report_photos
-from .pocketbase import PocketBaseError
+from .pocketbase import EVENT_PAGE_SIZE, PocketBaseError, wait_for_events
 from .report_cards import report_card
 
 log = logging.getLogger(__name__)
-POLL_INTERVAL = 2.5
 
 
 async def forward_report(bot, pocketbase, site_url, chat_id, state, event_id, report):
@@ -46,7 +45,7 @@ async def forward_report(bot, pocketbase, site_url, chat_id, state, event_id, re
 async def forward_reports(bot, pocketbase, settings, moderation_chat, state):
     state.save()
     while True:
-        delay = POLL_INTERVAL
+        signal = pocketbase.events_changed
         try:
             events = await pocketbase.report_creations(state.started_at, state.cursor)
             for event in events:
@@ -69,8 +68,12 @@ async def forward_reports(bot, pocketbase, settings, moderation_chat, state):
             else:
                 delay = 0
         except TelegramRetryAfter as error:
-            delay = max(delay, error.retry_after)
+            delay = max(1, error.retry_after)
         except (PocketBaseError, ClientError, TimeoutError, TelegramAPIError) as error:
             log.warning("Report delivery failed (%s). Retrying.", type(error).__name__)
             delay = 5
+        else:
+            if len(events) < EVENT_PAGE_SIZE:
+                await wait_for_events(signal)
+            continue
         await asyncio.sleep(delay)

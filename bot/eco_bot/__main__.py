@@ -52,6 +52,7 @@ async def main(*, setup: bool):
 
         card_updates = CardUpdates(bot, pocketbase, settings.site_url, moderation_chat, state) if state else None
         async with asyncio.TaskGroup() as tasks:
+            realtime = tasks.create_task(pocketbase.watch_events()) if state else None
             delivery = tasks.create_task(forward_reports(bot, pocketbase, settings, moderation_chat, state)) if state else None
             sync = tasks.create_task(card_updates.poll()) if card_updates else None
             personal = tasks.create_task(notify_authors(bot, pocketbase, settings, state)) if state else None
@@ -66,6 +67,8 @@ async def main(*, setup: bool):
                     close_bot_session=False,
                 )
             finally:
+                if realtime:
+                    realtime.cancel()
                 if personal:
                     personal.cancel()
                 if delivery:

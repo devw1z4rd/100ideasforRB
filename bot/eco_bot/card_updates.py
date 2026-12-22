@@ -5,11 +5,10 @@ from aiohttp import ClientError
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
 
 from .delivery_state import ReportCard
-from .pocketbase import PocketBaseError
+from .pocketbase import EVENT_PAGE_SIZE, PocketBaseError, wait_for_events
 from .report_cards import report_card
 
 log = logging.getLogger(__name__)
-POLL_INTERVAL = 2.5
 
 
 class CardUpdates:
@@ -65,7 +64,8 @@ class CardUpdates:
 
     async def poll(self):
         while True:
-            delay = POLL_INTERVAL
+            signal = self.pocketbase.events_changed
+            changes = []
             try:
                 if self.state.cards:
                     changes = await self.pocketbase.report_status_changes(self.state.status_cursor)
@@ -75,8 +75,12 @@ class CardUpdates:
                     if changes:
                         self.state.save()
             except TelegramRetryAfter as error:
-                delay = max(delay, error.retry_after)
+                delay = max(1, error.retry_after)
             except (PocketBaseError, ClientError, TimeoutError, TelegramAPIError) as error:
                 log.warning("Telegram card sync failed (%s). Retrying.", type(error).__name__)
                 delay = 5
+            else:
+                if len(changes) < EVENT_PAGE_SIZE:
+                    await wait_for_events(signal)
+                continue
             await asyncio.sleep(delay)

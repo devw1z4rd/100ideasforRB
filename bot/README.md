@@ -21,9 +21,11 @@ Sending `/stop` privately disables both profile and guest subscriptions for that
 
 Run `python -m unittest discover -s tests` from `bot/`. For full integration coverage use a disposable PocketBase instance with migrations and seed data. Set `TELEGRAM_BOT_USER_ID=tgtestbot000001` and `TELEGRAM_BOT_USERNAME=EcoTest_bot` for both PocketBase and the rules test process. The test creates and removes that synthetic account.
 
-The bot checks PocketBase for new report creation events every 2.5 seconds. Each notification includes the current status, category, district, description, a Yandex Maps point link, the date and time in Minsk, and access to the report. The bot uploads a single photo as a reply and groups multiple photos into one Telegram album. Buttons show the available status changes. Previously submitted reports still awaiting moderation are picked up on the first run.
+The bot subscribes to `report_events/*` over one PocketBase Realtime connection. Report delivery, card updates and author notifications each replay from their own saved cursor at startup, on subscription, on changes and after 60 seconds of silence. Reconnection retries every 5 seconds. Only successful event list reads by the configured `TELEGRAM_BOT_USER_ID` are excluded from PocketBase activity logs.
 
-The bot runs on Python 3.11+ using aiogram and aiohttp. In `eco_bot/`, `config.py` loads settings, `pocketbase.py` handles API access, `notifications.py` resumes and forwards report events, `report_cards.py` builds the Telegram cards, `photos.py` uploads attachments, and `handlers.py` handles commands and status changes. `__main__.py` runs both polling loops.
+Each notification includes the current status, category, district, description, a Yandex Maps point link, the date and time in Minsk, and access to the report. The bot uploads a single photo as a reply and groups multiple photos into one Telegram album. Buttons show the available status changes. Previously submitted reports still awaiting moderation are picked up on the first run.
+
+The bot runs on Python 3.11+ using aiogram and aiohttp. In `eco_bot/`, `config.py` loads settings, `pocketbase.py` handles API access, `notifications.py` resumes and forwards report events, `report_cards.py` builds the Telegram cards, `photos.py` uploads attachments, and `handlers.py` handles commands and status changes. `__main__.py` runs the subscription, consumers and Telegram polling.
 
 ## Authentication and status changes
 

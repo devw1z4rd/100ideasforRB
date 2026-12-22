@@ -1,6 +1,21 @@
 import asyncio
+import json
+import logging
 from time import monotonic
 from urllib.parse import quote
+
+from aiohttp import ClientError, ClientTimeout
+
+log = logging.getLogger(__name__)
+EVENT_PAGE_SIZE = 50
+RECONNECT_SECONDS = 5
+
+
+async def wait_for_events(signal, *, timeout=60):
+    try:
+        await asyncio.wait_for(signal.wait(), timeout)
+    except TimeoutError:
+        pass  # Reconcile even if the realtime connection silently dropped an event.
 
 
 class PocketBaseError(Exception):
@@ -16,6 +31,40 @@ class PocketBase:
         self.token = ""
         self.refresh_at = 0.0
         self.login_lock = asyncio.Lock()
+        self.events_changed = asyncio.Event()
+
+    def _wake_consumers(self):
+        # A consumer captures the event before its query, so a concurrent update cannot be lost.
+        self.events_changed.set()
+        self.events_changed = asyncio.Event()
+
+    async def watch_events(self):
+        while True:
+            try:
+                await self._stream_events()
+            except (ClientError, TimeoutError, PocketBaseError, ValueError, KeyError) as error:
+                log.warning("Report realtime interrupted (%s), retrying", type(error).__name__)
+            await asyncio.sleep(RECONNECT_SECONDS)
+
+    async def _stream_events(self):
+        timeout = ClientTimeout(total=None, connect=10, sock_read=330)
+        async with self.session.get(f"{self.settings.pb_url}/api/realtime", timeout=timeout) as response:
+            response.raise_for_status()
+            event = ""
+            async for line in response.content:
+                if line.startswith(b"event:"):
+                    event = line[6:].strip().decode()
+                elif line.startswith(b"data:"):
+                    if event == "PB_CONNECT":
+                        await self.request("POST", "/api/realtime", json={
+                            "clientId": json.loads(line[5:])["clientId"],
+                            "subscriptions": ["report_events/*"],
+                        })
+                        log.info("Subscribed to report events")
+                    # The stream is a wakeup only. Replay from each durable cursor on reconnect.
+                    self._wake_consumers()
+                elif not line.strip():
+                    event = ""
 
     async def login(self):
         async with self.login_lock:
@@ -35,6 +84,8 @@ class PocketBase:
         async with self.session.request(method, f"{self.settings.pb_url}{route}", **options) as response:
             if response.status >= 400:
                 raise PocketBaseError(response.status)
+            if response.status == 204:
+                return None
             if as_bytes:
                 return await response.read()
             return await response.json()
@@ -97,7 +148,7 @@ class PocketBase:
             params={
                 "filter": event_filter,
                 "sort": "created,id",
-                "perPage": 50,
+                "perPage": EVENT_PAGE_SIZE,
                 "skipTotal": "true",
                 **options,
             },

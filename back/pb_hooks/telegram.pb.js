@@ -1,5 +1,14 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+// Keep failures and other users' reads visible without logging every bot reconciliation.
+routerUse((e) => {
+  if (e.request.method === "GET" && e.request.url.path === "/api/collections/report_events/records" &&
+      e.auth && e.auth.collection().name === "users" && e.auth.id === $os.getenv("TELEGRAM_BOT_USER_ID")) {
+    return $apis.skipSuccessActivityLog().func(e)
+  }
+  return e.next()
+})
+
 // Restarting PocketBase invalidates outstanding challenges.
 cronAdd("expire_telegram_links", "*/5 * * * *", () => {
   const store = $app.store()

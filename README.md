@@ -285,7 +285,7 @@ The service worker is installed only in production builds. `npm run preview` ins
 
 ### 8.4 Telegram moderation bot
 
-The notification bot in `bot/` runs on Python 3.11+ with aiogram. It checks PocketBase for report creation events every 2.5 seconds and posts the details and status actions to a private Telegram chat. Allowlisted Telegram users can change statuses through the dedicated PocketBase `moderator` account. See the [bot setup guide](bot/README.md).
+The notification bot in `bot/` runs on Python 3.11+ with aiogram. It subscribes to PocketBase Realtime, checks for missed report events after reconnecting and once a minute when idle, and posts the details and status actions to a private Telegram chat. Allowlisted Telegram users can change statuses through the dedicated PocketBase `moderator` account. See the [bot setup guide](bot/README.md).
 
 ### 8.5 Environment variables
 

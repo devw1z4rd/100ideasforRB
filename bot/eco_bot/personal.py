@@ -9,7 +9,7 @@ from aiogram.types import CallbackQuery, CopyTextButton, InlineKeyboardButton, I
 from aiohttp import ClientError
 
 from .config import Settings
-from .pocketbase import PocketBase, PocketBaseError
+from .pocketbase import EVENT_PAGE_SIZE, PocketBase, PocketBaseError, wait_for_events
 from .report_cards import CATEGORY_LABELS, STATUS_LABELS
 
 log = logging.getLogger(__name__)
@@ -132,7 +132,7 @@ async def notify_authors(bot, pocketbase, settings, state):
     # Independent cursor: a blocked private chat must never stall moderator card updates.
     state.save()
     while True:
-        delay = 5
+        signal = pocketbase.events_changed
         try:
             events = await pocketbase.report_status_changes(state.personal_cursor)
             for event in events:
@@ -140,8 +140,12 @@ async def notify_authors(bot, pocketbase, settings, state):
                 state.personal_cursor = (event["created"], event["id"])
                 state.save()
         except TelegramRetryAfter as error:
-            delay = max(delay, error.retry_after)
+            delay = max(1, error.retry_after)
         except (PocketBaseError, ClientError, TimeoutError, TelegramAPIError) as error:
             log.warning("Personal notifications paused (%s). Retrying.", type(error).__name__)
             delay = 30
+        else:
+            if len(events) < EVENT_PAGE_SIZE:
+                await wait_for_events(signal)
+            continue
         await asyncio.sleep(delay)
