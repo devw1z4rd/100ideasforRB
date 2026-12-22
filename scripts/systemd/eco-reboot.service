@@ -1,0 +1,24 @@
+[Unit]
+Description=Notify the EcoGomel group before reboot and after startup
+Wants=network-online.target
+After=network-online.target network.target systemd-resolved.service dbus.service ecopb.service ecobot.service caddy.service docker.service
+
+[Service]
+Type=exec
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=45s
+TimeoutStopSec=16s
+User=ecopb
+StateDirectory=eco-reboot
+StateDirectoryMode=0700
+EnvironmentFile=/etc/eco-watch.env
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 -B /opt/eco-ops/reboot_alerts.py start
+ExecStop=/usr/bin/python3 -B /opt/eco-ops/reboot_alerts.py stop
+
+[Install]
+WantedBy=multi-user.target

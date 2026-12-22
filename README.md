@@ -436,6 +436,8 @@ Run ` .\scripts\metrics.ps1 -Hours 24` from the deployment PC to inspect hourly 
 
 Non-resource alerts require two consecutive failures. The report group gets one message on failure, a reminder every six hours and a recovery after two healthy samples. Notification failures retry on the next tick. A complete host or network outage requires a separate external uptime check.
 
+`eco-reboot.service` uses the same Telegram group. A normal systemd reboot (including a manual `sudo reboot`) triggers a notice before networking stops. The next boot checks Caddy, PocketBase, the bot, the public site and API, and Umami. It allows up to 90 seconds for startup and reports any missing services. The interval includes startup checks. Forced resets can skip the first notice. Installation, service restarts and deployments stay silent. Check with `journalctl -u eco-reboot`.
+
 At 03:10 Minsk time the restore service extracts the newest automatic archive into a private temporary directory, validates ZIP contents, both SQLite databases, foreign keys, reference data and linked attachments, then removes the temporary tree. It never replaces production data or starts restored hooks. All copies stay on the VPS. This does not protect against loss of the VPS.
 
 GitHub Actions runs frontend, offline hook, bot, restore, monitoring and release tests on pushes and pull requests. Live integration suites remain separate per §9. Only successful default-branch builds can replace the disposable `codex/deploy-bundle` branch with a single archive of public runtime files. Keep this branch reserved. The Umami site ID is public frontend configuration. No server credentials are stored in Actions.
