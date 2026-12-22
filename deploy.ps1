@@ -54,7 +54,7 @@ try {
     try {
         python.exe -B -m unittest discover -s scripts
         if ($LASTEXITCODE) { throw 'Release or monitoring tests failed' }
-        node --test --test-concurrency=1 back/tests/air.test.mjs back/tests/firms.test.mjs back/tests/logging.test.mjs back/tests/mapLayers.test.mjs back/tests/radiation.test.mjs back/tests/sourceStatus.test.mjs
+        node --test --test-concurrency=1 back/tests/air.test.mjs back/tests/fireHistory.test.mjs back/tests/firms.test.mjs back/tests/logging.test.mjs back/tests/mapLayers.test.mjs back/tests/radiation.test.mjs back/tests/sourceStatus.test.mjs
         if ($LASTEXITCODE) { throw 'PocketBase unit tests failed' }
         if ($parts -contains 'bot' -or $parts -contains 'requirements') {
             # Use an isolated environment for the exact release dependencies.

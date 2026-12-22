@@ -38,7 +38,7 @@ jobs:
       - name: Check PocketBase hooks and run offline suites
         run: |
           find back/pb_hooks back/pb_migrations -name '*.js' -print0 | xargs -0 -n1 node --check
-          node --test --test-concurrency=1 back/tests/{air,firms,logging,mapLayers,radiation,sourceStatus}.test.mjs
+          node --test --test-concurrency=1 back/tests/{air,fireHistory,firms,logging,mapLayers,radiation,sourceStatus}.test.mjs
       - name: Test and build frontend
         working-directory: front
         env:
