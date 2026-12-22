@@ -85,6 +85,8 @@ export function MapSection(section: Props) {
   )
   const showReading = !desktop && picked !== null && picked === selectedId
   const [mode, setMode] = useState<MapMode>("overview")
+  const timeline = mode === "timeline"
+  const [timelinePanel, setTimelinePanel] = useState<HTMLDivElement | null>(null)
   const radiationMode = mode === "radiation"
   const fireMode = mode === "fires"
   const [closeUp, setCloseUp] = useState(false)
@@ -271,13 +273,8 @@ export function MapSection(section: Props) {
     const t = window.setTimeout(() => setPreviewGone(true), 700)
     return () => window.clearTimeout(t)
   }, [mapShown])
-  const padding = useMemo(() => {
-    if (!extra) return desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
-    if (desktop && fireMode) return { ...PADDING_DESKTOP, top: 84, left: 24 }
-    if (desktop) return { ...PADDING_DESKTOP, top: 96 }
-    return { top: landscape ? 56 : 100, bottom: 24, left: 24, right: 24 }
-  }, [extra, desktop, landscape, fireMode])
-  const maxBounds = desktop && fireMode ? text.landscapeMaxBounds : desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
+  const padding = desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
+  const maxBounds = desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
   const townCard = town && {
     town,
     sourceName: points.data?.find((p) => p.id === town.id)?.name ?? town.name,
@@ -323,10 +320,10 @@ export function MapSection(section: Props) {
       className="pt-0 pb-8 md:pt-0 md:pb-10 lg:pt-4"
     >
       {/* overflow-x-clip: panels slide in from the sides and would otherwise cause horizontal scroll. */}
-      <div className="relative overflow-x-clip max-lg:flex max-lg:h-[max(300px,calc(100svh_-_var(--header-h)_-_1px))] max-lg:flex-col">
+      <div className="relative overflow-x-clip max-lg:flex max-lg:flex-col">
         <div
           ref={mapBox}
-          className="relative isolate flex-1 overflow-hidden bg-(--map-bg) lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl lg:border lg:border-border"
+          className="relative isolate h-[max(240px,calc(100svh_-_var(--header-h)_-_118px_-_env(safe-area-inset-bottom)))] overflow-hidden bg-(--map-bg) md:h-[max(240px,calc(100svh_-_var(--header-h)_-_74px_-_env(safe-area-inset-bottom)))] lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl lg:border lg:border-border"
         >
           {mapLoading}
           {ready && mapVisible && (
@@ -350,6 +347,7 @@ export function MapSection(section: Props) {
                 mode={mode}
                 overlay={overlay}
                 radiation={layer}
+                timelinePanel={timeline ? timelinePanel : null}
                 fire={fire}
                 maxBounds={maxBounds}
                 padding={padding}
@@ -364,7 +362,9 @@ export function MapSection(section: Props) {
             setMode(next)
           }} />}
         </div>
-        {fire ? (
+        {timeline ? (
+          <div ref={setTimelinePanel} className="max-h-[43svh] overflow-auto rounded-3xl shadow-xl sm:ml-auto sm:w-[312px] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-6rem)]" />
+        ) : fire ? (
           <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
             <FirePanel layer={fire} hours={hours} onHours={value => { setArchive(null); setHours(value); setCloseUp(false) }}
               archive={archive} history={history.data} latest={latestFire.data} historyError={archive?history.isError:latestFire.isError} density={density}

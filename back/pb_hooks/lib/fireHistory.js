@@ -21,7 +21,7 @@ function range(from, to, now) {
 const point = `json_object('id',id,'at',replace(observed_at,' ','T'),'satellite',satellite,
   'lat',lat,'lon',lon,'district',district,'confidence',confidence,'frp',CASE WHEN has_frp THEN frp END)`
 const order = " ORDER BY observed_at DESC,id DESC"
-function history(app, interval, district, summaryOnly) {
+function history(app, interval, district, summaryOnly, daily) {
   const params = district ? { ...interval, district } : interval
   const filter = district ? " AND district={:district}" : ""
   const where = " FROM fire_detections WHERE observed_at>={:start} AND observed_at<{:end}" + filter
@@ -39,6 +39,11 @@ function history(app, interval, district, summaryOnly) {
     interval,
   )
   const summary = { last: last || null, total: total.count, coverage }
+  if (daily) {
+    return { ...summary, days: data(`SELECT json_object('day', date(observed_at,'+3 hours'),
+      'district',district,'count',count(*)) data${where}
+      GROUP BY date(observed_at,'+3 hours'),district ORDER BY 1`) }
+  }
   if (district || summaryOnly) return summary
   const group = (key) =>
     data(
@@ -67,8 +72,11 @@ function handle(e) {
   const district = q.get("district")
   if (!interval || (district && !/^[a-z0-9]{15}$/.test(district)))
     return e.json(400, { error: "invalid_range_or_district" })
+  const daily = q.get("daily") === "1"
+  if (daily && (district || Date.parse(q.get("to")) - Date.parse(q.get("from")) >= 90 * day))
+    return e.json(400, { error: "invalid_daily_range" })
   e.response.header().set("Cache-Control", "public, max-age=300")
-  return e.json(200, history(e.app, interval, district, q.get("summary") === "1"))
+  return e.json(200, history(e.app, interval, district, q.get("summary") === "1", daily))
 }
 
 module.exports = { range, handle }

@@ -39,6 +39,7 @@ import { clearDrawn, INTRO_MIN_ZOOM, introCamera, playIntro, setDrawn, type Intr
 import type { MapPlace, MapReport, MapTown } from "./types"
 import { Tooltip } from "@/components/ui/tooltip"
 
+const Timeline = lazy(() => import("./Timeline"))
 const EnvironmentMarkers = lazy(() => import("./EnvironmentMarkers").then(m => ({ default: m.EnvironmentMarkers })))
 const WindFlow = lazy(() => import("./WindFlow").then(m => ({ default: m.WindFlow })))
 const RiverPostDialog = lazy(() => import("./RiverPostDialog").then((m) => ({ default: m.RiverPostDialog })))
@@ -69,6 +70,7 @@ type Props = {
   mode: MapMode
   overlay?: EnvironmentLayer
   radiation?: RadiationLayer
+  timelinePanel: HTMLDivElement | null
   fire?: FireLayer
   shown: MapLayersShown
   maxBounds: typeof text.maxBounds
@@ -309,6 +311,7 @@ function MapView({
   overlay,
   radiation,
   fire,
+  timelinePanel,
   shown,
   maxBounds,
   padding,
@@ -435,11 +438,14 @@ function MapView({
     mapRef.current?.fitBounds(bounds, { padding, duration: reducedMotion() ? 0 : 600 })
   }
 
-  // Refit only when bounds or paddings change, not when the intro ends (refitting then shifted the map); during the
-  // intro the camera belongs to it.
+  // A layer switch can clear a close-up or change the extent of the data.
+  // Keep the user's camera until they explicitly request a new fit.
+  const previousMode = useRef(mode)
   const introPadding = useRef(padding)
   useEffect(() => {
-    if (stageRef.current < 4) return
+    const switched = previousMode.current !== mode
+    previousMode.current = mode
+    if (switched || stageRef.current < 4) return
     mapRef.current?.fitBounds(frame, { padding, duration: 0 })
   }, [padding, frame, mode])
 
@@ -461,7 +467,7 @@ function MapView({
     clearDrawn(map, { ...drawLayers.outline, ...drawLayers.rivers })
     map.setMinZoom(MIN_ZOOM)
     map.setMaxBounds(maxBounds)
-    if (introPadding.current !== paddingRef.current || !overview) {
+    if (introPadding.current !== paddingRef.current) {
       map.fitBounds(frame, { padding: paddingRef.current, duration: 0 })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1153,6 +1159,11 @@ function MapView({
         {overlay && (
           <Suspense fallback={null}>
             <EnvironmentMarkers layer={overlay} color={colors.reserve} />
+          </Suspense>
+        )}
+        {timelinePanel && (
+          <Suspense fallback={null}>
+            <Timeline panel={timelinePanel} towns={towns} districtTown={districtTown} />
           </Suspense>
         )}
         {overview && townMarkers}
