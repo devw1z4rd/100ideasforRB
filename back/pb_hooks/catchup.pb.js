@@ -24,4 +24,5 @@ cronAdd("catch_up", "* * * * *", () => {
   step("news", () =>
     require(`${__hooks}/lib/hydroNews.js`).importReviews($app),
   );
+  step("firms", () => require(__hooks + "/lib/firms.js").refreshFirms($app));
 });

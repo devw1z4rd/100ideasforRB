@@ -18,7 +18,7 @@ export type OverlayData =
   | { layer: "wind"; period: string; sites: WindSite[] }
   | { layer: "protected"; period: string; sites: Reserve[] }
   | { layer: "cesium"; period: string; sites: SoilSite[] }
-export type MapMode = "overview" | "radiation" | MapLayersLayerOptions
+export type MapMode = "overview" | "radiation" | "fires" | MapLayersLayerOptions
 
 async function loadLayer(layer: MapLayersLayerOptions): Promise<OverlayData> {
   const { period, payload } = await pb
@@ -82,6 +82,6 @@ export const mapLayerQuery = (layer: MapLayersLayerOptions) =>
     refetchInterval: layer === "wind" ? 5 * 60_000 : false,
   })
 export function useMapLayer(mode: MapMode) {
-  const enabled = mode !== "overview" && mode !== "radiation"
+  const enabled = mode !== "overview" && mode !== "radiation" && mode !== "fires"
   return useQuery({ ...mapLayerQuery(enabled ? mode : "wind"), enabled })
 }

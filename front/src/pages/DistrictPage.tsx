@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router"
-import { ArrowUpRight, Printer, Trees, Waves, Wind, Radiation, MessagesSquare } from "lucide-react"
+import { useDistrictFire } from "@/api/firms"
+import { coverageDays } from "@/lib/firms"
+import { Flame, ArrowUpRight, Printer, Trees, Waves, Wind, Radiation, MessagesSquare } from "lucide-react"
 import { useLatestAir } from "@/api/air"
 import { parsePbDate } from "@/api/dates"
 import { useDistrictAir, useDistrictReports } from "@/api/district"
@@ -204,8 +206,9 @@ function Passport({ selected, list }: { selected: DistrictWithGeometry; list: Di
   )
   const reports = useDistrictReports(selected.id, range)
   const resolved = reports.data?.filter((r) => r.status === "resolved").length
+  const fire = useDistrictFire(selected.id, range)
   const busy =
-    [points, current, posts, levels, radiation, protectedAreas, reports].some((q) => q.isPending) ||
+    [points, current, posts, levels, radiation, protectedAreas, reports, fire].some((q) => q.isPending) ||
     Boolean(pointId && daily.isPending)
   const period = span(range.from, end)
   return (
@@ -389,6 +392,16 @@ function Passport({ selected, list }: { selected: DistrictWithGeometry; list: Di
           ) : (
             t("В этом слое нет объектов в границах района", "У гэтым слоі няма аб’ектаў у межах раёна")
           )}
+        </Section>
+        <Section icon={<Flame />} heading={t("Термические аномалии", "Тэрмічныя анамаліі")}
+          source={<Link className="hover:underline" to="/data#data-firms">NASA FIRMS · VIIRS · {period}</Link>}>
+          {fire.isError ? failed : fire.data && <>
+            <p>{fire.data.coverage.length ? t("Спутниковых отметок", "Спадарожнікавых адзнак") + " · " + fire.data.total : t("Нет данных за период", "Няма даных за перыяд")}</p>
+            {fire.data.coverage.length > 0 && coverageDays(fire.data.coverage,range,Date.now()).partial &&
+              <p className="text-sm text-fg-secondary">{t("Данные за период неполные", "Даныя за перыяд няпоўныя")}</p>}
+            {fire.data.last && <p>{t("Последняя в архиве", "Апошняя ў архіве")} · {stamp(fire.data.last.at)}</p>}
+            <p className="text-xs text-fg-secondary">{t("Один очаг может дать несколько отметок. Пожар требует подтверждения.", "Адзін ачаг можа даць некалькі адзнак. Пажар патрабуе пацвярджэння.")}</p>
+          </>}
         </Section>
         <Section
           icon={<MessagesSquare />}

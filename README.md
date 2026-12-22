@@ -141,6 +141,8 @@ All schedules are in UTC.
 | `GET /api/eco/home` | First-screen data in one response. It returns the same records and fields as the corresponding collection queries. |
 | `GET /api/eco/reports/{id}?key=…` | A report opened through an anonymous author's personal link. A wrong key returns 404. |
 | `GET /api/eco/health` | Data freshness for an uptime monitor: the newest actual air hour and river level with their age. Returns 503 when air data is older than 3 h or river levels older than 48 h, i.e. when a scheduled job has stopped delivering. |
+| `GET /api/eco/firms/history?from=2020-01-01&to=2025-12-31` | Inclusive Minsk dates. Returns counts by district and month, a 0.05° grid, up to 300 recent points, coverage and the last known observation across all dates. Use `summary=1` or `district=<id>` for just total, coverage and last. |
+| `GET /api/eco/firms` | Public seven-day VIIRS snapshot. Returns UTC `fetchedAt` and `sites` with observation time, coordinates, district ID, satellite, confidence and radiative power in MW. Returns 503 before the first successful import. |
 
 ## 4. Data sources and methodology
 
@@ -242,6 +244,8 @@ Run from `back/`:
 ./pocketbase seed                                         # reference data from back/seed (idempotent)
 ./pocketbase air-backfill                                 # model history for the current year and at least the past 90 days
 ./pocketbase wind-fetch                                   # modelled wind at 10 m for the map after seed
+./pocketbase firms-archive                                # optional one-time backfill after migrations and seed
+./pocketbase firms-fetch                                  # NASA FIRMS thermal anomalies after seed
 ./pocketbase radiation-fetch                              # latest gamma dose rates from Belhydromet after seed
 ./pocketbase river-fetch                                  # gauging stations and 30 days of levels (after seed)
 ./pocketbase hydro-news                                   # latest Belhydromet river reviews
@@ -463,11 +467,21 @@ The map intro animation was profiled separately on a throttled CPU. The flight f
   - a calendar heatmap of AQI;
   - a dashboard for authorities (response times by district);
 
+### Satellite observations
+
+Apply both fire migrations before running the importers. Run `./pocketbase firms-archive` manually when new [annual files for Belarus](https://firms.modaps.eosdis.nasa.gov/country/) appear. It processes one UTC year at a time from 2020 (VIIRS JPSS-1 / NOAA-20), verifies the inventory size and upserts observations by time, platform and coordinates. Run off peak. The scheduled job persists the rolling feeds for both satellites. Coverage records describe imported intervals, not guaranteed satellite visibility. Missing years and gaps longer than seven days may leave incomplete totals. Neither raw collection is public.
+
+The Fires map reads the public European seven-day VIIRS CSVs for [NOAA-20](https://firms.modaps.eosdis.nasa.gov/data/active_fire/viirs-noaa20/csv/J1_VIIRS_C2_Europe_7d.csv) and [NOAA-21](https://firms.modaps.eosdis.nasa.gov/data/active_fire/viirs-noaa21/csv/J2_VIIRS_C2_Europe_7d.csv) through PocketBase. No MAP_KEY is required. After startup and at minutes 08 and 38 of each hour the importer filters pixel centers by district geometry. It replaces `pb_data/firms.json` only after both feeds pass validation. A Europe feed with no observations in the last 24 hours fails validation. The UI flags snapshots older than one hour. Rebuild a missing snapshot with `./pocketbase firms-fetch`.
+
+Detections include industrial heat and repeated overpasses. Cloud cover can hide fires. The wind overlay shows current model data and cannot establish past smoke transport.
+
 ## 13. Licensing and attribution
 
 No licence has been chosen for the project code yet.
 
 Third-party data and code used by the project:
+
+- Thermal anomalies: [NASA LANCE FIRMS](https://firms.modaps.eosdis.nasa.gov/active_fire/), VIIRS NOAA-20 and NOAA-21.
 
 - Air quality: [Open-Meteo](https://open-meteo.com/), CAMS model data, CC BY 4.0.
 - Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.

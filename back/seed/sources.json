@@ -1,5 +1,21 @@
 [
   {
+    "title": "NASA FIRMS: VIIRS NOAA-20 (Беларусь)",
+    "publisher": "NASA LANCE FIRMS",
+    "url": "https://firms.modaps.eosdis.nasa.gov/country/",
+    "license": "NASA Earth Science Data and Information Policy · NASA LANCE FIRMS",
+    "accessed_at": "2026-12-22",
+    "kind": "official"
+  },
+  {
+    "title": "NASA FIRMS: VIIRS NOAA-20 и NOAA-21",
+    "publisher": "NASA LANCE FIRMS",
+    "url": "https://firms.modaps.eosdis.nasa.gov/active_fire/",
+    "license": "NASA Earth Science Data and Information Policy · NASA LANCE FIRMS",
+    "accessed_at": "2026-12-22",
+    "kind": "official"
+  },
+  {
     "title": "Open-Meteo: ветер на высоте 10 м",
     "publisher": "Open-Meteo",
     "url": "https://open-meteo.com/en/docs",

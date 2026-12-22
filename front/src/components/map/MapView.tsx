@@ -1,7 +1,7 @@
 import "maplibre-gl/dist/maplibre-gl.css"
 import { setWorkerUrl, type ExpressionSpecification, type Map as MapLibreMap } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
-import { Clock, Droplets, Minus, Plus } from "lucide-react"
+import { ArrowUp, Clock, Droplets, Minus, Plus } from "lucide-react"
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import MapGL, {
   Layer,
@@ -15,6 +15,7 @@ import MapGL, {
 import type { BorderFeature, GeoCollection, LineFeature, OblastFeature } from "@/api/geo"
 import type { DistrictWithGeometry } from "@/api/reference"
 import type { MapMode } from "@/api/mapLayers"
+import type { FireLayer } from "@/components/sections/map/FirePanel"
 import type { EnvironmentLayer } from "@/components/sections/map/EnvironmentPanel"
 import type { RadiationLayer } from "@/components/sections/map/RadiationPanel"
 import { townName } from "@/content/placeNames"
@@ -68,6 +69,7 @@ type Props = {
   mode: MapMode
   overlay?: EnvironmentLayer
   radiation?: RadiationLayer
+  fire?: FireLayer
   shown: MapLayersShown
   maxBounds: typeof text.maxBounds
   padding: { top: number; right: number; bottom: number; left: number }
@@ -81,6 +83,9 @@ function readColors() {
   const v = (name: string) => css.getPropertyValue(name).trim()
   return {
     reserve: v("--aqi-good"),
+    heat: v("--aqi-usg"),
+    warm: v("--aqi-moderate"),
+    hot: v("--aqi-unhealthy"),
     bg: v("--map-bg"),
     land: v("--map-land"),
     outline: v("--map-outline"),
@@ -303,6 +308,7 @@ function MapView({
   mode,
   overlay,
   radiation,
+  fire,
   shown,
   maxBounds,
   padding,
@@ -402,7 +408,15 @@ function MapView({
 
   const soil = mode === "cesium"
   const bounds = soil ? soilBounds : text.bounds
-  const focused = overlay?.closeUp ? overlay.data.sites.find(p => p.id === overlay.selected) : undefined
+  const focused = fire?.closeUp ? fire.selected : overlay?.closeUp ? overlay.data.sites.find(p => p.id === overlay.selected) : undefined
+  const windSites = fire?.wind ?? (overlay?.data.layer === "wind" && !overlay.paused ? overlay.data.sites : undefined)
+  const heat = useMemo(() => ({
+    type: "FeatureCollection" as const,
+    features: (fire?.grid ?? fire?.sites ?? []).map(p => ({
+      type: "Feature" as const, properties: { id: "id" in p ? p.id : "", count: "count" in p ? p.count : 1 },
+      geometry: { type: "Point" as const, coordinates: [p.lon,p.lat] }
+    })),
+  }), [fire?.sites,fire?.grid])
   const frame = useMemo(() => {
     if (!focused) return bounds
     if (!("geometry" in focused)) {
@@ -417,6 +431,7 @@ function MapView({
   }, [bounds, focused])
   const fitOblast = () => {
     overlay?.setCloseUp(false)
+    fire?.setCloseUp(false)
     mapRef.current?.fitBounds(bounds, { padding, duration: reducedMotion() ? 0 : 600 })
   }
 
@@ -530,6 +545,8 @@ function MapView({
   const onClick = (e: MapLayerMouseEvent) => {
     closeTip()
     if (!overview) {
+      const hit = e.features?.find(f => f.layer.id === "firms-points")
+      if (hit && fire) fire.onSelect(String(hit.properties.id))
       const area = e.features?.find(f => f.layer.id === "reserve-fill")
       if (area && overlay?.data.layer === "protected") overlay.onSelect(String(area.properties.id))
       return
@@ -864,7 +881,7 @@ function MapView({
         cooperativeGestures
         locale={text.gestures}
         attributionControl={false}
-        interactiveLayerIds={overlay?.data.layer === "protected" ? ["reserve-fill"] : ["district-hit"]}
+        interactiveLayerIds={fire?.grid ? [] : fire ? ["firms-points"] : overlay?.data.layer === "protected" ? ["reserve-fill"] : ["district-hit"]}
         cursor={hoverDistrict ? "pointer" : "grab"}
         onMouseMove={onMove}
         onMouseLeave={() => setHoverDistrict(null)}
@@ -1118,12 +1135,41 @@ function MapView({
           </Source>
         )}
 
+        {fire && (
+          <Source id="firms" type="geojson" data={heat}>
+            {fire.grid ? <Layer key="density" id="firms-density" type="heatmap" paint={{
+              "heatmap-weight": ["min", 1, ["*", 0.18, ["sqrt", ["get", "count"]]]],
+              "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 5, 5, 8, 14, 11, 24], "heatmap-opacity": 0.85,
+              "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.13, colors.warm, 0.5, colors.heat, 1, colors.hot],
+            }} /> : null}
+            {!fire.grid && <Layer id="firms-points" type="circle" paint={{
+              "circle-color": colors.heat, "circle-radius": 7, "circle-opacity": 0.9,
+              "circle-stroke-width": 1.5, "circle-stroke-color": colors.outline,
+            }} />}
+            {!fire.grid && <Layer id="firms-selected" type="circle" filter={["==", ["get","id"], fire.selected?.id ?? ""]}
+              paint={{"circle-radius": 12, "circle-opacity": 0, "circle-stroke-width": 2, "circle-stroke-color": colors.outline}} />}
+          </Source>
+        )}
         {overlay && (
           <Suspense fallback={null}>
             <EnvironmentMarkers layer={overlay} color={colors.reserve} />
           </Suspense>
         )}
         {overview && townMarkers}
+        {fire && towns.filter(town => ["Гомель","Мозырь","Жлобин","Житковичи","Брагин"]
+          .some(name => townName(name) === town.name)).map(town => {
+          const wind = fire.wind?.find(site => site.id === town.id)
+          return (
+            <Marker key={town.id} longitude={town.lon} latitude={town.lat} anchor="top"
+              style={{ pointerEvents: "none", marginTop: 9 }}>
+              <span className="flex items-center gap-1 rounded bg-background/75 px-1 text-[11px] text-foreground">
+                {wind && <ArrowUp aria-hidden className="size-3 text-map-river-label"
+                  style={{transform: `rotate(${wind.direction + 180}deg)`}} />}
+                {town.name}
+              </span>
+            </Marker>
+          )
+        })}
         {overview && restMarkers}
         {radiation?.posts.map(p => (
           <Marker key={p.station} longitude={p.lon} latitude={p.lat} style={{ zIndex: Z.towns }}>
@@ -1171,9 +1217,9 @@ function MapView({
           </Popup>
         )}
       </MapGL>
-      {overlay?.data.layer === "wind" && !overlay.paused && mapInstance && oblast?.features[0] && (
+      {windSites && mapInstance && oblast?.features[0] && (
         <Suspense fallback={null}>
-          <WindFlow map={mapInstance} sites={overlay.data.sites} geometry={oblast.features[0].geometry} />
+          <WindFlow map={mapInstance} sites={windSites} geometry={oblast.features[0].geometry} />
         </Suspense>
       )}
       {overview && <MapSnow />}

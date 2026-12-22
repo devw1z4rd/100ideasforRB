@@ -8,6 +8,10 @@ import { parsePbDate } from "@/api/dates"
 import { track } from "@/api/track"
 import { useMapLayer, type MapMode } from "@/api/mapLayers"
 import { useRadiation } from "@/api/radiation"
+import { useFirms,useLatestFire,useFireHistory } from "@/api/firms"
+import type {Range} from "@/lib/airStats"
+import { detections, type Hours } from "@/lib/firms"
+import { useNow } from "@/lib/useNow"
 import { usePlaces } from "@/api/places"
 import { useAirPoints, useDistrictGeometry } from "@/api/reference"
 import { useReports, useReportsRealtime } from "@/api/reports"
@@ -35,6 +39,7 @@ import { MapPreview } from "./MapPreview"
 import { MobileMapActions, MobileMapSummary } from "./MobileMap"
 
 const MapView = lazy(loadMapView)
+const FirePanel = lazy(() => import("./FirePanel"))
 const EnvironmentPanel = lazy(() => import("./EnvironmentPanel").then(m => ({ default: m.EnvironmentPanel })))
 
 type Props = Pick<HomeSection, "id" | "eyebrow" | "title" | "titleHidden" | "variant">
@@ -81,10 +86,29 @@ export function MapSection(section: Props) {
   const showReading = !desktop && picked !== null && picked === selectedId
   const [mode, setMode] = useState<MapMode>("overview")
   const radiationMode = mode === "radiation"
-  const extra = mode !== "overview" && !radiationMode
-  const environment = useMapLayer(mode)
-  const [site, setSite] = useState("")
+  const fireMode = mode === "fires"
   const [closeUp, setCloseUp] = useState(false)
+  const extra = mode !== "overview" && !radiationMode
+  const [hours, setHours] = useState<Hours>(24)
+  const [fireId, setFireId] = useState("")
+  const [archive,setArchive]=useState<Range|null>(null)
+  const [density,setDensity]=useState(false)
+  const [withWind, setWithWind] = useState(false)
+  const now = useNow().getTime()
+  const firms = useFirms(fireMode)
+  const environment = useMapLayer(fireMode && withWind ? "wind" : mode)
+  const wind = fireMode && withWind && environment.data?.layer === "wind" ? environment.data : undefined
+  const allYears={from:"2020-01-01",to:minskToday()}
+  const history=useFireHistory(archive??allYears,fireMode&&!!archive)
+  const latestFire=useLatestFire(allYears,fireMode&&!archive)
+  const recent = useMemo(() => detections(firms.data?.sites ?? [], hours, now), [firms.data, hours, now])
+  const sites = archive ? (history.data?.sites??[]) : recent
+  const grid=archive&&density?history.data?.grid:undefined
+  const fire = fireMode ? {
+    sites, selected: grid?undefined:sites.find(p => p.id === fireId) ?? sites[0], onSelect: setFireId,grid,
+    closeUp, setCloseUp, wind: wind?.sites,
+  } : undefined
+  const [site, setSite] = useState("")
   const [paused, setPaused] = useState(false)
   const data = extra && environment.data?.layer === mode ? environment.data : undefined
   const overlay = data ? {
@@ -249,10 +273,11 @@ export function MapSection(section: Props) {
   }, [mapShown])
   const padding = useMemo(() => {
     if (!extra) return desktop ? PADDING_DESKTOP : landscape ? PADDING_LANDSCAPE : PADDING_MOBILE
+    if (desktop && fireMode) return { ...PADDING_DESKTOP, top: 84, left: 24 }
     if (desktop) return { ...PADDING_DESKTOP, top: 96 }
     return { top: landscape ? 56 : 100, bottom: 24, left: 24, right: 24 }
-  }, [extra, desktop, landscape])
-  const maxBounds = desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
+  }, [extra, desktop, landscape, fireMode])
+  const maxBounds = desktop && fireMode ? text.landscapeMaxBounds : desktop ? text.maxBounds : landscape ? text.landscapeMaxBounds : text.mobileMaxBounds
   const townCard = town && {
     town,
     sourceName: points.data?.find((p) => p.id === town.id)?.name ?? town.name,
@@ -325,6 +350,7 @@ export function MapSection(section: Props) {
                 mode={mode}
                 overlay={overlay}
                 radiation={layer}
+                fire={fire}
                 maxBounds={maxBounds}
                 padding={padding}
                 skipIntro={!desktop || preview}
@@ -338,7 +364,16 @@ export function MapSection(section: Props) {
             setMode(next)
           }} />}
         </div>
-        {extra ? (
+        {fire ? (
+          <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
+            <FirePanel layer={fire} hours={hours} onHours={value => { setArchive(null); setHours(value); setCloseUp(false) }}
+              archive={archive} history={history.data} latest={latestFire.data} historyError={archive?history.isError:latestFire.isError} density={density}
+              onArchive={(range,dense,id)=>{setArchive(range);setDensity(dense);setFireId(id??"");setCloseUp(false)}}
+              fetchedAt={firms.data?.fetchedAt} now={now} towns={towns} districts={districtNames}
+              error={archive?history.isError:firms.isError} retry={() => void (archive?history:firms).refetch()} withWind={withWind}
+              toggleWind={() => setWithWind(!withWind)} wind={wind} windFailed={environment.isError}/>
+          </Suspense>
+        ) : extra ? (
           <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
             <EnvironmentPanel
               layer={overlay}

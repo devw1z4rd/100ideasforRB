@@ -3,6 +3,14 @@ import type { FactSource } from "./hero"
 
 export type LngLat = { lon: number; lat: number }
 
+export const firmsSource: FactSource = {
+  label: t("Спутниковые термические аномалии", "Спадарожнікавыя тэрмічныя анамаліі"),
+  title: "VIIRS · NOAA-20 / NOAA-21",
+  publisher: "NASA LANCE FIRMS",
+  url: "https://firms.modaps.eosdis.nasa.gov/active_fire/",
+  year: 2026,
+}
+
 export const radiationSource: FactSource = {
   label: t("Мощность дозы гамма-излучения, мкЗв/ч", "Магутнасць дозы гама-выпраменьвання, мкЗв/г"),
   title: t("Радиационный контроль и мониторинг", "Радыяцыйны кантроль і маніторынг"),
@@ -36,6 +44,7 @@ const baseAttribution = t(
 )
 
 const mapSources: readonly FactSource[] = [
+  firmsSource,
   radiationSource,
   ...Object.values(layerSources),
   {

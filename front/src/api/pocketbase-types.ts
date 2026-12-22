@@ -18,6 +18,8 @@ export const Collections = {
 	Districts: "districts",
 	EmissionStats: "emission_stats",
 	Enterprises: "enterprises",
+	FireCoverage: "fire_coverage",
+	FireDetections: "fire_detections",
 	MapLayers: "map_layers",
 	News: "news",
 	Places: "places",
@@ -222,6 +224,43 @@ export type EnterprisesRecord = {
 	source?: RecordIdString
 	updated: IsoAutoDateString
 	year?: number
+}
+
+export const FireCoverageFeedOptions = {
+	"archive": "archive",
+	"live": "live",
+} as const
+export type FireCoverageFeedOptions = typeof FireCoverageFeedOptions[keyof typeof FireCoverageFeedOptions]
+export type FireCoverageRecord = {
+	feed: FireCoverageFeedOptions
+	id: string
+	since: IsoDateString
+	until: IsoDateString
+}
+
+export const FireDetectionsSatelliteOptions = {
+	"N20": "N20",
+	"N21": "N21",
+} as const
+export type FireDetectionsSatelliteOptions = typeof FireDetectionsSatelliteOptions[keyof typeof FireDetectionsSatelliteOptions]
+
+export const FireDetectionsConfidenceOptions = {
+	"low": "low",
+	"nominal": "nominal",
+	"high": "high",
+} as const
+export type FireDetectionsConfidenceOptions = typeof FireDetectionsConfidenceOptions[keyof typeof FireDetectionsConfidenceOptions]
+export type FireDetectionsRecord = {
+	confidence: FireDetectionsConfidenceOptions
+	district: RecordIdString
+	frp?: number
+	has_frp?: boolean
+	id: string
+	lat: number
+	lon: number
+	observed_at: IsoDateString
+	satellite: FireDetectionsSatelliteOptions
+	source: RecordIdString
 }
 
 export const MapLayersLayerOptions = {
@@ -528,6 +567,8 @@ export type ArticlesResponse<Texpand = unknown> = Required<ArticlesRecord> & Bas
 export type DistrictsResponse<Tgeometry = unknown, Texpand = unknown> = Required<DistrictsRecord<Tgeometry>> & BaseSystemFields<Texpand>
 export type EmissionStatsResponse<Texpand = unknown> = Required<EmissionStatsRecord> & BaseSystemFields<Texpand>
 export type EnterprisesResponse<Texpand = unknown> = Required<EnterprisesRecord> & BaseSystemFields<Texpand>
+export type FireCoverageResponse<Texpand = unknown> = Required<FireCoverageRecord> & BaseSystemFields<Texpand>
+export type FireDetectionsResponse<Texpand = unknown> = Required<FireDetectionsRecord> & BaseSystemFields<Texpand>
 export type MapLayersResponse<Tpayload = unknown, Texpand = unknown> = Required<MapLayersRecord<Tpayload>> & BaseSystemFields<Texpand>
 export type NewsResponse<Texpand = unknown> = Required<NewsRecord> & BaseSystemFields<Texpand>
 export type PlacesResponse<Texpand = unknown> = Required<PlacesRecord> & BaseSystemFields<Texpand>
@@ -557,6 +598,8 @@ export type CollectionRecords = {
 	districts: DistrictsRecord
 	emission_stats: EmissionStatsRecord
 	enterprises: EnterprisesRecord
+	fire_coverage: FireCoverageRecord
+	fire_detections: FireDetectionsRecord
 	map_layers: MapLayersRecord
 	news: NewsRecord
 	places: PlacesRecord
@@ -585,6 +628,8 @@ export type CollectionResponses = {
 	districts: DistrictsResponse
 	emission_stats: EmissionStatsResponse
 	enterprises: EnterprisesResponse
+	fire_coverage: FireCoverageResponse
+	fire_detections: FireDetectionsResponse
 	map_layers: MapLayersResponse
 	news: NewsResponse
 	places: PlacesResponse

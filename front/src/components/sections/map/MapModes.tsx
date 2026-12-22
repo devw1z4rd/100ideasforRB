@@ -1,10 +1,11 @@
-import { Layers, Wind, Trees, Radiation, Sprout, Map as MapIcon } from "lucide-react"
+import { Flame, Layers, Wind, Trees, Radiation, Sprout, Map as MapIcon } from "lucide-react"
 import type { MapMode } from "@/api/mapLayers"
 import { t } from "@/lib/locale"
 
 const modes = [
   ["overview", t("Обзор", "Агляд"), MapIcon],
   ["wind", t("Ветер", "Вецер"), Wind],
+  ["fires", t("Пожары", "Пажары"), Flame],
   ["protected", t("ООПТ", "ААПТ"), Trees],
   ["radiation", t("Радиация", "Радыяцыя"), Radiation],
   ["cesium", t("Цезий-137", "Цэзій-137"), Sprout],
