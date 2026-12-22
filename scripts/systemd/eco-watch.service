@@ -1,0 +1,17 @@
+[Unit]
+Description=Sample EcoGomel resources and job health
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ecopb
+StateDirectory=eco-watch
+EnvironmentFile=/etc/eco-watch.env
+ProtectSystem=strict
+ProtectHome=yes
+TimeoutStartSec=45s
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+Nice=10
+ExecStart=/usr/bin/python3 -B /opt/eco-ops/monitor.py

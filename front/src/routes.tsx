@@ -95,6 +95,12 @@ export const routes: RouteObject[] = [
             ...page("API v1", () => import("@/pages/DevelopersPage").then((m) => ({ Component: m.DevelopersPage }))),
           },
           {
+            path: "status",
+            ...page(t("Состояние источников", "Стан крыніц"), () =>
+              import("@/pages/SourceStatusPage").then((m) => ({ Component: m.SourceStatusPage })),
+            ),
+          },
+          {
             path: "data",
             element: <DataPage />,
             handle: { title: t("Данные и методика", "Даныя і методыка") } satisfies RouteHandle,

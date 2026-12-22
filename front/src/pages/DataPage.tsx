@@ -40,6 +40,9 @@ export function DataPage() {
         {dataPage.title}
       </h1>
       <p className="mt-4 max-w-[70ch] text-base leading-[1.55] text-fg-secondary">{dataPage.lead}</p>
+      <Link to="/status" className={sourceLink + " mt-4 mr-6 inline-block"}>
+        {t("Состояние источников", "Стан крыніц")} →
+      </Link>
       <Link to="/open-data" className={sourceLink + " mt-4 inline-block"}>
         {t("Скачать открытые данные", "Спампаваць адкрытыя даныя")} →
       </Link>

@@ -1,0 +1,101 @@
+name: Test and stage production
+on:
+  pull_request:
+  push:
+    branches-ignore: [codex/deploy-bundle]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eco-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test release, monitoring and bot
+        run: |
+          python -B -m unittest discover -s scripts
+          pip install -r bot/requirements.txt
+          (cd bot && python -B -m unittest discover -s tests)
+      - name: Check PocketBase hooks and run offline suites
+        run: |
+          find back/pb_hooks back/pb_migrations -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --test --test-concurrency=1 back/tests/{air,firms,mapLayers,radiation,sourceStatus}.test.mjs
+      - name: Test and build frontend
+        working-directory: front
+        env:
+          VITE_SITE_URL: https://ecogomel.by
+          VITE_PB_URL: /
+          VITE_UMAMI_WEBSITE_ID: 822bf985-b275-44d6-94c2-b97751a31861
+          VITE_UMAMI_ENDPOINT: /metrics/send
+        run: |
+          npm ci --no-fund --no-audit
+          npm test -- --maxWorkers=2
+          npm run build
+      - id: bundle
+        run: |
+          mkdir bundle
+          cp -r front/dist bundle/site
+          git archive HEAD back/pb_hooks back/seed bot/eco_bot bot/requirements.txt Caddyfile | tar -x -C bundle
+          cd bundle
+          mv back/pb_hooks hooks
+          mv back/seed seed
+          mv bot/requirements.txt requirements
+          mv bot/eco_bot ../bot-release
+          rmdir bot
+          mv ../bot-release bot
+          mv Caddyfile caddy
+          tar -czf ../release.tgz site hooks seed bot requirements caddy
+          echo "digest=$(sha256sum ../release.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        with:
+          name: production
+          path: release.tgz
+          retention-days: 2
+
+  stage:
+    needs: test
+    name: Stage ${{ needs.test.outputs.digest }}
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: production
+      - name: Publish only the verified bundle to the rolling distribution branch
+        env:
+          DIGEST: ${{ needs.test.outputs.digest }}
+        run: |
+          echo "$DIGEST  release.tgz" | sha256sum --check
+          test "$(git ls-remote origin HEAD | cut -f1)" = "$GITHUB_SHA"
+          ref=refs/heads/codex/deploy-bundle
+          old=$(git ls-remote origin "$ref" | cut -f1)
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          blob=$(git hash-object -w release.tgz)
+          tree=$(printf '100644 blob %s\trelease.tgz\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "chore: stage $GITHUB_SHA")
+          git push --force-with-lease="$ref:$old" origin "$commit:$ref"

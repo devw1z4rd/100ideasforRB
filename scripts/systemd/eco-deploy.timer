@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy verified EcoGomel builds
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

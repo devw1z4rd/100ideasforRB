@@ -98,6 +98,10 @@ def verify():
 
 
 def verify_open_data(origin):
+    if (APP / "back/pb_hooks/sourceStatus.pb.js").is_file():
+        health = json.loads(fetch(origin + "/api/eco/sources/status"))
+        if not health.get("checkedAt") or not health.get("feeds"):
+            raise RuntimeError("Source status endpoint unavailable")
     if (APP / "back/pb_hooks/openData.pb.js").is_file():
         catalog = json.loads(fetch(origin + "/api/v1/datasets"))
         if catalog.get("version") != "v1" or not catalog.get("datasets"):

@@ -17,6 +17,7 @@ cronAdd("expire_telegram_links", "*/5 * * * *", () => {
     const raw = store.get(key)
     if (raw && JSON.parse(raw).expires <= Date.now()) store.remove(key)
   }
+  $app.logger().info("expire_telegram_links")
 })
 
 routerAdd("POST", "/api/eco/reports/{id}/telegram", (e) => {

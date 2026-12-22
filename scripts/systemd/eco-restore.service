@@ -1,0 +1,19 @@
+[Unit]
+Description=Verify the latest EcoGomel backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ecopb
+StateDirectory=eco-watch
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+CPUQuota=30%
+MemoryMax=200M
+TimeoutStartSec=30min
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+Nice=10
+ExecStart=/usr/bin/python3 -B /opt/eco-ops/restore_check.py

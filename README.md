@@ -140,7 +140,8 @@ All schedules are in UTC.
 |---|---|
 | `GET /api/eco/home` | First-screen data in one response. It returns the same records and fields as the corresponding collection queries. |
 | `GET /api/eco/reports/{id}?key=…` | A report opened through an anonymous author's personal link. A wrong key returns 404. |
-| `GET /api/eco/health` | Data freshness for an uptime monitor: the newest actual air hour and river level with their age. Returns 503 when air data is older than 3 h or river levels older than 48 h, i.e. when a scheduled job has stopped delivering. |
+| `GET /api/eco/health` | Returns 503 when air data is older than 3 h or river levels older than 48 h. |
+| `GET /api/eco/sources/status` | Public freshness timestamps and thresholds for the seven feeds shown on `/status`. |
 | `GET /api/eco/firms/history?from=2020-01-01&to=2025-12-31` | Inclusive Minsk dates. Returns counts by district and month, a 0.05° grid, up to 300 recent points, coverage and the last known observation across all dates. Use `summary=1` or `district=<id>` for just total, coverage and last. |
 | `GET /api/eco/firms` | Public seven-day VIIRS snapshot. Returns UTC `fetchedAt` and `sites` with observation time, coordinates, district ID, satellite, confidence and radiative power in MW. Returns 503 before the first successful import. |
 
@@ -416,7 +417,32 @@ Review schema compatibility before deployment. An automatic recovery restores co
 
 On Ubuntu, the Python helper runs over SSH, checks the SHA-256 digest and expected revision under a lock, and swaps each component with Linux `renameat2`. Staging and live files must share a filesystem. A failed service or HTTP check triggers restoration in reverse order. The latest snapshot lives under `/root/eco-code-previous`. Legacy frontend backups remain usable before the first multi-component release. After an interrupted connection check `.\status.ps1` before retrying.
 
-Run `python -B scripts/test_production.py` with Python 3.12+ for isolated lifecycle tests. Windows simulates the Linux directory exchange in the test only.
+Run `python -B -m unittest discover -s scripts` with Python 3.12+ for isolated deployment and operations tests. Windows simulates the Linux directory exchange in the test only.
+
+### Production monitoring and automatic deployment
+
+The public [source status](https://ecogomel.by/status) reports publication times for continuously updated datasets. The fire feed uses its snapshot time, including weeks without detections. Freshness limits are operational thresholds in `back/pb_hooks/lib/sourceStatus.js`. The time of a successful import can differ from the date of the latest observation. Manually maintained sources and their publication periods are listed on `/data`.
+
+Run ` .\scripts\metrics.ps1 -Hours 24` from the deployment PC to inspect hourly history, last cron completions and alert state. The private SQLite history in `/var/lib/eco-watch` retains 90 days of minute samples. CPU is measured between ticks, RAM uses available memory, SSD measures used space on the PocketBase volume, and swap uses the allocated capacity.
+
+| Signal | Trigger |
+| --- | --- |
+| CPU / RAM / disk / swap | Five consecutive samples at 90 / 90 / 85 / 80 percent |
+| Main or auxiliary database | Daily growth of 100 MiB, or 25% with at least 10 MiB growth. The first baseline takes 24 hours. |
+| Combined SQLite WAL | More than 256 MiB |
+| Scheduled hooks | Missing completion after 10 minutes of grace, 3 minutes for link expiry, or a partial import failure. Startup checks all seven catch-up steps. |
+| Sources and API | Missing or late publication, or an unreachable local endpoint |
+| Backups | No automatic archive or successful restore check within 27 hours |
+
+Non-resource alerts require two consecutive failures. The report group gets one message on failure, a reminder every six hours and a recovery after two healthy samples. Notification failures retry on the next tick. A complete host or network outage requires a separate external uptime check.
+
+At 03:10 Minsk time the restore service extracts the newest automatic archive into a private temporary directory, validates ZIP contents, both SQLite databases, foreign keys, reference data and linked attachments, then removes the temporary tree. It never replaces production data or starts restored hooks. All copies stay on the VPS. This does not protect against loss of the VPS.
+
+GitHub Actions runs frontend, offline hook, bot, restore, monitoring and release tests on pushes and pull requests. Live integration suites remain separate per §9. Only successful default-branch builds can replace the disposable `codex/deploy-bundle` branch with a single archive of public runtime files. Keep this branch reserved. The Umami site ID is public frontend configuration. No server credentials are stored in Actions.
+
+Every five minutes `eco-deploy.timer` checks the public GitHub API. The installed helper requires a successful workflow for the exact default-branch head, validates the bundle against the digest from the workflow job, selects changed runtime components and uses the existing locked deployment and rollback checks. Protect the default branch and workflow changes like production access. Schema changes, divergent histories and comparisons of 300 or more files require manual review. A rollback stays in place until a new commit. Stop `eco-deploy.timer` before manual maintenance and restart it afterwards.
+
+For initial setup or a reviewed change to operations code, stage `scripts/` in a root-only temporary directory on the VPS and run `bash scripts/install-ops.sh` as root. The installer copies only the group ID and bot token into a root-only environment file. Repeat after bot token rotation. Review `systemctl list-timers 'eco-*'` and `journalctl -u eco-watch -u eco-restore -u eco-deploy`. The privileged helpers under `/opt/eco-ops` require explicit installation and are never replaced by the automatic deployment.
 
 ### Umami analytics (optional)
 
@@ -461,7 +487,7 @@ The map intro animation was profiled separately on a throttled CPU. The flight f
 - **Photos are processed in the browser only.** Before upload the report form re-encodes each photo as JPEG of at most 2048 px, which also removes EXIF metadata, including location. A photo the browser cannot decode (HEIC outside Safari) is not attached; the form asks for JPEG or PNG instead, since moderators' browsers could not show it either. The server does not re-check uploads, because PocketBase hooks have no image library; a photo that still cannot be shown is replaced by the category icon.
 - **Open items before production:**
   - the `Caddyfile` has been checked locally with Caddy 2.11.9 (compression, caching, SPA fallback, realtime, client IP), but not yet on a production host;
-  - docker-compose and CI/CD are not part of the repository yet.
+  - docker-compose is not part of the repository yet.
 - **Planned:**
   - a Telegram bot for reports and AQI alerts;
   - a calendar heatmap of AQI;

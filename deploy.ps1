@@ -46,10 +46,29 @@ $settings = @{
 $original = @{}
 New-Item -ItemType Directory -Path $bundle | Out-Null
 try {
-    $paths = @($parts | ForEach-Object { $ReleasePaths[$_] })
+    $paths = @($parts | ForEach-Object { $ReleasePaths[$_] }) + @('scripts', 'back/tests', 'back/pb_hooks', 'back/seed', 'bot/tests', 'bot/eco_bot', 'bot/requirements.txt')
     Invoke-ReleaseGit archive --format=tar "--output=$work/source.tar" $revision @paths
     & $tar -xf "$work/source.tar" -C $work
     if ($LASTEXITCODE) { throw 'Source extraction failed' }
+    Push-Location $work
+    try {
+        python.exe -B -m unittest discover -s scripts
+        if ($LASTEXITCODE) { throw 'Release or monitoring tests failed' }
+        node --test --test-concurrency=1 back/tests/air.test.mjs back/tests/firms.test.mjs back/tests/mapLayers.test.mjs back/tests/radiation.test.mjs back/tests/sourceStatus.test.mjs
+        if ($LASTEXITCODE) { throw 'PocketBase unit tests failed' }
+        if ($parts -contains 'bot' -or $parts -contains 'requirements') {
+            # Use an isolated environment for the exact release dependencies.
+            python.exe -m venv test-env
+            if ($LASTEXITCODE) { throw 'Could not create bot test environment' }
+            & "$work/test-env/Scripts/python.exe" -m pip install -r bot/requirements.txt
+            if ($LASTEXITCODE) { throw 'Could not install bot dependencies' }
+            Push-Location bot
+            try {
+                & "$work/test-env/Scripts/python.exe" -B -m unittest discover -s tests
+                if ($LASTEXITCODE) { throw 'Bot tests failed' }
+            } finally { Pop-Location }
+        }
+    } finally { Pop-Location }
     if ($parts -contains 'site') {
         Push-Location "$work/front"
         try {

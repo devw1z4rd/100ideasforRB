@@ -1,0 +1,16 @@
+[Unit]
+Description=Deploy verified EcoGomel builds
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=eco-deploy
+TimeoutStartSec=12min
+ProtectSystem=full
+ReadWritePaths=/etc/caddy
+WorkingDirectory=/opt/eco-ops
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+Nice=10
+ExecStart=/usr/bin/python3 -B /opt/eco-ops/auto_deploy.py
