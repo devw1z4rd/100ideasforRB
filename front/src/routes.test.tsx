@@ -4,6 +4,7 @@ import { footer, cta, login, pages } from "@/content/nav"
 import { routes } from "./routes"
 
 const routesToVerify = [
+  "/district/gomel",
   "/reports",
   "/reports/new",
   "/reports/123",

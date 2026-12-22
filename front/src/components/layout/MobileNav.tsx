@@ -40,6 +40,7 @@ const sections = {
   enterprises: { icon: Factory, color: "text-aqi-moderate" },
 }
 const pageIcons = new Map([
+  ["/district", MapPinned],
   ["/results", ChartNoAxesColumn],
   ["/compare", Scale],
   ["/news", Newspaper],

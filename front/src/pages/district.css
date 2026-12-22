@@ -1,0 +1,28 @@
+@media print {
+  body:has(.passport) #root > :not(main) {
+    display: none !important;
+  }
+  body:has(.passport) {
+    print-color-adjust: exact;
+  }
+  .passport {
+    padding: 0;
+    font-size: 10pt;
+  }
+  .passport h1 {
+    font-size: 24pt;
+  }
+  .passport h2 {
+    font-size: 13pt;
+  }
+  .passport .text-sm {
+    font-size: 9pt;
+  }
+  .passport .text-xs {
+    font-size: 8pt;
+  }
+  .passport .text-3xl,
+  .passport .text-2xl {
+    font-size: 15pt;
+  }
+}

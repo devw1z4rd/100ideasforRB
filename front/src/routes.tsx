@@ -112,6 +112,12 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            path: "district/:slug?",
+            ...page(t("Экологический паспорт", "Экалагічны пашпарт"), () =>
+              import("@/pages/DistrictPage").then((m) => ({ Component: m.DistrictPage })),
+            ),
+          },
+          {
             path: "compare",
             ...page(t("Сравнение районов", "Параўнанне раёнаў"), () =>
               import("@/pages/ComparePage").then((m) => ({ Component: m.ComparePage })),

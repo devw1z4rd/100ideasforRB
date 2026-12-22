@@ -22,6 +22,7 @@ export const anchors: readonly AnchorItem[] = homeSections.map(({ id, navLabel }
 export const anchorIds: readonly SectionId[] = anchors.map((a) => a.id)
 
 export const pages: readonly PageItem[] = [
+  { to: "/district", label: t("Паспорта районов", "Пашпарты раёнаў") },
   { to: "/results", label: t("Результаты", "Вынікі") },
   { to: "/compare", label: t("Сравнение", "Параўнанне") },
   { to: "/open-data", label: t("Открытые данные", "Адкрытыя даныя") },
