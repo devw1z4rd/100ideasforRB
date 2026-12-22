@@ -29,16 +29,17 @@ const readingDate = new Intl.DateTimeFormat(intlLocale, {
 export function MobileMapActions() {
   const [open, setOpen] = useState(false)
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 px-3 pb-3">
+    <div className="@container flex flex-wrap items-center justify-between gap-2 px-4 py-2">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button
             aria-label={text.legendTitle}
             onClick={() => track("legend")}
             size="icon"
-            className="pointer-events-auto size-12 touch-manipulation rounded-full border-border bg-background text-foreground shadow-md transition-none active:bg-muted"
+            className="h-11 w-auto touch-manipulation gap-1.5 rounded-full border-border bg-background px-3 text-foreground shadow-md transition-none active:bg-muted"
           >
-            <Info className="size-5" />
+            <Info className="size-4" />
+            <span className="hidden text-xs @min-[320px]:inline">{t("Легенда", "Легенда")}</span>
           </Button>
         </SheetTrigger>
         <MapDetails title={text.legendTitle} onOpenChange={setOpen}>
@@ -52,12 +53,13 @@ export function MobileMapActions() {
           <p className="px-4 pb-5 text-xs leading-relaxed text-muted-foreground">{text.attribution}</p>
         </MapDetails>
       </Sheet>
-      <Button asChild size="lg" className="pointer-events-auto h-11 gap-2 rounded-full px-4 shadow-md">
+      <Button asChild size="lg" className="h-11 min-w-0 gap-2 rounded-full px-3 shadow-md">
         <Link to={cta.to}>
           <MessageSquarePlus aria-hidden="true" className="size-4" />
           {cta.label}
         </Link>
       </Button>
+      <p className="w-full text-[10px] leading-tight text-muted-foreground">{text.attribution}</p>
     </div>
   )
 }
@@ -77,7 +79,7 @@ export function MobileMapSummary({ townCard, overview, showReading }: Props) {
   const good = measured.filter((town) => aqiCategory(town.aqi)?.level === "good").length
 
   return (
-    <div className="shrink-0 border-t border-border bg-card px-4 pb-[env(safe-area-inset-bottom)] md:grid md:grid-cols-2 md:items-center md:gap-4">
+    <div className="shrink-0 px-4">
       {townCard ? (
         <Sheet open={open === "town"} onOpenChange={(value) => setOpen(value ? "town" : null)}>
           <SheetTrigger asChild>
@@ -137,7 +139,7 @@ export function MobileMapSummary({ townCard, overview, showReading }: Props) {
           <button
             type="button"
             onClick={() => track("region-details")}
-            className="flex min-h-11 w-full touch-manipulation items-center gap-3 border-(--rule) text-left text-[13px] active:bg-muted max-md:border-t md:border-l md:pl-4"
+            className="flex min-h-11 w-full touch-manipulation items-center gap-3 border-(--rule) text-left text-[13px] active:bg-muted border-t"
           >
             <span className="flex-1">{measured.length ? text.regionAir : text.overview.title}</span>
             <span className="font-medium tabular-nums">

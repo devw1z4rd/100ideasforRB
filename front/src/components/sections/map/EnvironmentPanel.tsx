@@ -44,7 +44,7 @@ export function EnvironmentPanel({
   const site = data?.sites.find((s) => s.id === layer?.selected)
   const src = data && layerSources[data.layer]
   return (
-    <section className="shrink-0 overflow-auto border-border bg-background/95 p-4 max-lg:max-h-[42svh] max-lg:border-t max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:rounded-xl lg:border lg:p-5">
+    <section className="shrink-0 border-border px-4 py-2 lg:overflow-auto lg:bg-background/95 lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:rounded-xl lg:border lg:p-5">
       {layer && data && site && src && (
         <>
           <h2 className="text-sm font-semibold">{src.label}</h2>

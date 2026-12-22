@@ -32,7 +32,7 @@ export function RadiationPanel({
   const { posts, selected, onSelect } = layer
   const date = parsePbDate(selected?.observed_at)
   return (
-    <section className="shrink-0 border-border bg-background/95 p-4 max-lg:border-t max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:overflow-auto lg:rounded-xl lg:border lg:p-5">
+    <section className="shrink-0 border-border px-4 py-2 lg:overflow-auto lg:bg-background/95 lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:rounded-xl lg:border lg:p-5">
       <h2 className="text-sm font-medium text-foreground">
         {t("Мощность дозы гамма-излучения", "Магутнасць дозы гама-выпраменьвання")}
       </h2>

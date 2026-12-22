@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils"
 import { useSelectedTown } from "@/lib/useSelectedTown"
 import { latestQuarter, quarterLabel, sections as waterSectionsOf } from "@/lib/water"
 import { AirOverview, MapLegend, TownCard } from "./MapOverlays"
-import { MapModes } from "./MapModes"
+import { MapDock, MapModes } from "./MapModes"
 import { RadiationPanel } from "./RadiationPanel"
 import { MapPreview } from "./MapPreview"
 import { MobileMapActions, MobileMapSummary } from "./MobileMap"
@@ -53,8 +53,18 @@ const PADDING_DESKTOP = { top: 48, right: 380, bottom: 80, left: 320 }
 // Data arrived but the map code (~450 KB) didn't within this time: slow network — show the panels and the SVG
 // preview right away.
 const SLOW_NETWORK_MS = 1500
-const PADDING_MOBILE = { top: 16, right: 16, bottom: 88, left: 16 }
-const PADDING_LANDSCAPE = { top: 12, right: 16, bottom: 12, left: 16 }
+const PADDING_MOBILE = { top: 64, right: 16, bottom: 24, left: 16 }
+const PADDING_LANDSCAPE = { top: 54, right: 16, bottom: 12, left: 16 }
+
+function useMapDetails() {
+  const [collapsed, setCollapsed] = useState(false)
+  const detailsRef = useRef<HTMLDivElement>(null)
+  const revealPanel = useCallback(() => {
+    setCollapsed(false)
+    if (detailsRef.current) detailsRef.current.scrollTop = 0
+  }, [])
+  return { collapsed, setCollapsed, detailsRef, revealPanel }
+}
 
 export function MapSection(section: Props) {
   const desktop = useMediaQuery("(min-width: 1024px)")
@@ -74,17 +84,24 @@ export function MapSection(section: Props) {
 
   const [selectedId, select] = useSelectedTown(points.data)
   const [picked, setPicked] = useState<string | null>(null)
+  const { collapsed, setCollapsed, detailsRef, revealPanel } = useMapDetails()
   const pickTown = useCallback(
     (id: string) => {
       const point = points.data?.find((p) => p.id === id)
       if (point) track(`town:${point.name}`)
+      revealPanel()
       setPicked(id)
       select(id)
     },
-    [select, points.data],
+    [select, points.data, revealPanel],
   )
   const showReading = !desktop && picked !== null && picked === selectedId
   const [mode, setMode] = useState<MapMode>("overview")
+  const changeMode = (next: MapMode) => {
+    setCollapsed(false)
+    setCloseUp(false)
+    setMode(next)
+  }
   const timeline = mode === "timeline"
   const [timelinePanel, setTimelinePanel] = useState<HTMLDivElement | null>(null)
   const radiationMode = mode === "radiation"
@@ -107,7 +124,11 @@ export function MapSection(section: Props) {
   const sites = archive ? (history.data?.sites??[]) : recent
   const grid=archive&&density?history.data?.grid:undefined
   const fire = fireMode ? {
-    sites, selected: grid?undefined:sites.find(p => p.id === fireId) ?? sites[0], onSelect: setFireId,grid,
+    sites, selected: grid?undefined:sites.find(p => p.id === fireId) ?? sites[0], grid,
+    onSelect: (id: string) => {
+      revealPanel()
+      setFireId(id)
+    },
     closeUp, setCloseUp, wind: wind?.sites,
   } : undefined
   const [site, setSite] = useState("")
@@ -116,7 +137,10 @@ export function MapSection(section: Props) {
   const overlay = data ? {
     data,
     selected: data.sites.find(p => p.id === site)?.id ?? data.sites.find(p => p.name === "Гомель")?.id ?? data.sites[0].id,
-    onSelect: setSite,
+    onSelect: (id: string) => {
+      revealPanel()
+      setSite(id)
+    },
     closeUp, setCloseUp, paused, setPaused,
   } : undefined
   const [station, setStation] = useState("")
@@ -125,7 +149,10 @@ export function MapSection(section: Props) {
   const layer = radiationMode ? {
     posts,
     selected: posts.find(p => p.station === station) ?? posts.find(p => p.station === "Гомель") ?? posts[0],
-    onSelect: setStation,
+    onSelect: (name: string) => {
+      revealPanel()
+      setStation(name)
+    },
   } : undefined
   const shown = useMemo(
     () => ({ air: true, reports: true, rivers: true, labels: desktop, districts: true }),
@@ -320,10 +347,10 @@ export function MapSection(section: Props) {
       className="pt-0 pb-8 md:pt-0 md:pb-10 lg:pt-4"
     >
       {/* overflow-x-clip: panels slide in from the sides and would otherwise cause horizontal scroll. */}
-      <div className="relative overflow-x-clip max-lg:flex max-lg:flex-col">
+      <div className="relative overflow-x-clip max-lg:flex max-lg:h-[calc(100svh_-_var(--header-h))] max-lg:flex-col max-lg:landscape:flex-row">
         <div
           ref={mapBox}
-          className="relative isolate h-[max(240px,calc(100svh_-_var(--header-h)_-_118px_-_env(safe-area-inset-bottom)))] overflow-hidden bg-(--map-bg) md:h-[max(240px,calc(100svh_-_var(--header-h)_-_74px_-_env(safe-area-inset-bottom)))] lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl lg:border lg:border-border"
+          className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden bg-(--map-bg) lg:h-[max(640px,calc(100svh_-_var(--header-h)_-_32px))] lg:rounded-2xl lg:border lg:border-border"
         >
           {mapLoading}
           {ready && mapVisible && (
@@ -347,6 +374,7 @@ export function MapSection(section: Props) {
                 mode={mode}
                 overlay={overlay}
                 radiation={layer}
+                onTimelineSelect={revealPanel}
                 timelinePanel={timeline ? timelinePanel : null}
                 fire={fire}
                 maxBounds={maxBounds}
@@ -356,52 +384,53 @@ export function MapSection(section: Props) {
               />
             </Suspense>
           )}
-          {!desktop && mode === "overview" && <MobileMapActions />}
-          {mapShown && <MapModes mode={mode} onChange={next => {
-            setCloseUp(false)
-            setMode(next)
-          }} />}
+          {desktop && mapShown && <MapModes mode={mode} onChange={changeMode} />}
         </div>
-        {timeline ? (
-          <div ref={setTimelinePanel} className="max-h-[43svh] overflow-auto rounded-3xl shadow-xl sm:ml-auto sm:w-[312px] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-6rem)]" />
-        ) : fire ? (
-          <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
-            <FirePanel layer={fire} hours={hours} onHours={value => { setArchive(null); setHours(value); setCloseUp(false) }}
-              archive={archive} history={history.data} latest={latestFire.data} historyError={archive?history.isError:latestFire.isError} density={density}
-              onArchive={(range,dense,id)=>{setArchive(range);setDensity(dense);setFireId(id??"");setCloseUp(false)}}
-              fetchedAt={firms.data?.fetchedAt} now={now} towns={towns} districts={districtNames}
-              error={archive?history.isError:firms.isError} retry={() => void (archive?history:firms).refetch()} withWind={withWind}
-              toggleWind={() => setWithWind(!withWind)} wind={wind} windFailed={environment.isError}/>
-          </Suspense>
-        ) : extra ? (
-          <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
-            <EnvironmentPanel
-              layer={overlay}
-              loading={environment.isFetching}
-              error={environment.isError}
-              retry={() => void environment.refetch()}
-            />
-          </Suspense>
-        ) : layer ? (
-          <RadiationPanel layer={layer} loading={radiation.isFetching} error={radiation.isError}
-            retry={() => void radiation.refetch()} />
-        ) : desktop ? (
-          <>
-            {townCard && (
-              <m.div className="absolute top-4 right-4 w-[340px]" {...panelMotion("right", 0.12)}>
-                <TownCard {...townCard} className="light" />
+        <MapDock desktop={desktop} mode={mode} onChange={changeMode} collapsed={collapsed} onCollapse={setCollapsed} detailsRef={detailsRef}>
+          {timeline ? (
+            <div ref={setTimelinePanel} className="lg:overflow-auto lg:rounded-3xl lg:shadow-xl lg:w-[312px] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-6rem)]" />
+          ) : fire ? (
+            <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
+              <FirePanel layer={fire} hours={hours} onHours={value => { setArchive(null); setHours(value); setCloseUp(false) }}
+                archive={archive} history={history.data} latest={latestFire.data} historyError={archive?history.isError:latestFire.isError} density={density}
+                onArchive={(range,dense,id)=>{setArchive(range);setDensity(dense);setFireId(id??"");setCloseUp(false)}}
+                fetchedAt={firms.data?.fetchedAt} now={now} towns={towns} districts={districtNames}
+                error={archive?history.isError:firms.isError} retry={() => void (archive?history:firms).refetch()} withWind={withWind}
+                toggleWind={() => setWithWind(!withWind)} wind={wind} windFailed={environment.isError}/>
+            </Suspense>
+          ) : extra ? (
+            <Suspense fallback={<p role="status" className="p-4">{text.loading}</p>}>
+              <EnvironmentPanel
+                layer={overlay}
+                loading={environment.isFetching}
+                error={environment.isError}
+                retry={() => void environment.refetch()}
+              />
+            </Suspense>
+          ) : layer ? (
+            <RadiationPanel layer={layer} loading={radiation.isFetching} error={radiation.isError}
+              retry={() => void radiation.refetch()} />
+          ) : desktop ? (
+            <>
+              {townCard && (
+                <m.div className="absolute top-4 right-4 w-[340px]" {...panelMotion("right", 0.12)}>
+                  <TownCard {...townCard} className="light" />
+                </m.div>
+              )}
+              <m.div className="absolute top-4 left-4 w-[280px]" {...panelMotion("left", 0)}>
+                <AirOverview {...overview} intro={mapReady} />
               </m.div>
-            )}
-            <m.div className="absolute top-4 left-4 w-[280px]" {...panelMotion("left", 0)}>
-              <AirOverview {...overview} intro={mapReady} />
-            </m.div>
-            <m.div className="absolute bottom-4 left-4 w-[280px]" {...panelMotion("left", 0.24)}>
-              <MapLegend />
-            </m.div>
-          </>
-        ) : (
-          <MobileMapSummary townCard={townCard} overview={overview} showReading={showReading} />
-        )}
+              <m.div className="absolute bottom-4 left-4 w-[280px]" {...panelMotion("left", 0.24)}>
+                <MapLegend />
+              </m.div>
+            </>
+          ) : (
+            <>
+              <MobileMapSummary townCard={townCard} overview={overview} showReading={showReading} />
+              <MobileMapActions />
+            </>
+          )}
+        </MapDock>
       </div>
     </HomeSectionShell>
   )

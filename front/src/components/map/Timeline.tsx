@@ -36,9 +36,11 @@ const major = new Set(["Гомель", "Жлобин", "Мозырь", "Браг
 
 export default function Timeline({
   panel,
+  onSelect,
   towns,
   districtTown,
 }: {
+  onSelect: () => void
   panel: HTMLDivElement
   towns: readonly MapTown[]
   districtTown: ReadonlyMap<string, string>
@@ -202,6 +204,7 @@ export default function Timeline({
                   aria-pressed={selected}
                   onClick={(e) => {
                     e.stopPropagation()
+                    onSelect()
                     pick(p.id)
                   }}
                   className={cn(
@@ -238,7 +241,7 @@ export default function Timeline({
       {createPortal(
         <section
           aria-label={clock}
-          className="dark space-y-3 rounded-3xl border border-foreground/10 bg-background/90 p-4 text-foreground backdrop-blur-xl lg:space-y-5 lg:p-5"
+          className="dark space-y-2 px-4 py-2 text-foreground lg:space-y-5 lg:rounded-3xl lg:border lg:border-foreground/10 lg:bg-background/90 lg:p-5 lg:backdrop-blur-xl"
         >
           <div className="hidden items-center gap-2 lg:flex">
             <ChartNoAxesCombined className="size-5 text-aqi-good" />

@@ -128,10 +128,6 @@ html body[data-scroll-locked] {
   .eco-map[data-far] .map-extra {
     display: none;
   }
-  /* One-finger swipes scroll the page without a full-screen hint covering the map. */
-  .eco-map .maplibregl-cooperative-gesture-screen {
-    display: none;
-  }
 }
 .town-label[data-compact] .town-comparison,
 .town-label:not([data-compact]) .town-delta {

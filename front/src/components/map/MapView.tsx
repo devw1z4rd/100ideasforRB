@@ -1,7 +1,7 @@
 import "maplibre-gl/dist/maplibre-gl.css"
 import { setWorkerUrl, type ExpressionSpecification, type Map as MapLibreMap } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
-import { ArrowUp, Clock, Droplets, Minus, Plus } from "lucide-react"
+import { ArrowUp, Clock, Droplets, Minus, Plus, Scan } from "lucide-react"
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import MapGL, {
   Layer,
@@ -71,6 +71,7 @@ type Props = {
   overlay?: EnvironmentLayer
   radiation?: RadiationLayer
   timelinePanel: HTMLDivElement | null
+  onTimelineSelect: () => void
   fire?: FireLayer
   shown: MapLayersShown
   maxBounds: typeof text.maxBounds
@@ -312,6 +313,7 @@ function MapView({
   radiation,
   fire,
   timelinePanel,
+  onTimelineSelect,
   shown,
   maxBounds,
   padding,
@@ -451,8 +453,17 @@ function MapView({
 
   // On rotation the media query can change before the canvas gets its final size.
   useEffect(() => {
-    if (!mapInstance || shown.labels) return
+    if (!mapInstance) return
+    if (shown.labels) {
+      mapInstance.cooperativeGestures.enable()
+      return
+    }
+    mapInstance.cooperativeGestures.disable()
+    let width = mapInstance.getContainer().clientWidth
     const refit = () => {
+      // Changing the dock height must preserve manual zoom and pan.
+      if (width === mapInstance.getContainer().clientWidth) return
+      width = mapInstance.getContainer().clientWidth
       if (stageRef.current === 4) mapInstance.fitBounds(frame, { padding: paddingRef.current, duration: 0 })
     }
     mapInstance.on("resize", refit)
@@ -884,7 +895,7 @@ function MapView({
         dragRotate={false}
         pitchWithRotate={false}
         touchPitch={false}
-        cooperativeGestures
+        cooperativeGestures={shown.labels}
         locale={text.gestures}
         attributionControl={false}
         interactiveLayerIds={fire?.grid ? [] : fire ? ["firms-points"] : overlay?.data.layer === "protected" ? ["reserve-fill"] : ["district-hit"]}
@@ -1163,7 +1174,7 @@ function MapView({
         )}
         {timelinePanel && (
           <Suspense fallback={null}>
-            <Timeline panel={timelinePanel} towns={towns} districtTown={districtTown} />
+            <Timeline panel={timelinePanel} towns={towns} districtTown={districtTown} onSelect={onTimelineSelect} />
           </Suspense>
         )}
         {overview && townMarkers}
@@ -1276,6 +1287,20 @@ function MapView({
         </Suspense>
       )}
 
+      <div className="absolute top-3 right-3 flex touch-manipulation divide-x divide-border overflow-hidden rounded-xl border border-border bg-background/95 shadow-md lg:hidden">
+        <button type="button" className="grid size-11 place-items-center active:bg-muted"
+          aria-label={soil ? t("Все пробы", "Усе пробы") : text.controls.oblast} onClick={fitOblast}>
+          <Scan className="size-5" aria-hidden />
+        </button>
+        <button type="button" className="grid size-11 place-items-center active:bg-muted"
+          aria-label={text.controls.zoomOut} onClick={() => mapRef.current?.zoomOut()}>
+          <Minus className="size-5" aria-hidden />
+        </button>
+        <button type="button" className="grid size-11 place-items-center active:bg-muted"
+          aria-label={text.controls.zoomIn} onClick={() => mapRef.current?.zoomIn()}>
+          <Plus className="size-5" aria-hidden />
+        </button>
+      </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-4 p-4 lg:flex">
         <div className="pointer-events-auto flex min-w-0 flex-col gap-1.5 lg:ml-[300px]">
           <ScaleBar map={mapInstance} />

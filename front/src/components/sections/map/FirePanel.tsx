@@ -73,7 +73,7 @@ export default function FirePanel({
   const stale = fetchedAt && now - Date.parse(fetchedAt) > 3600000
   const Zoom = closeUp ? ZoomOut : ZoomIn
   return (
-    <section className="shrink-0 space-y-3 overflow-auto border-border bg-background/95 p-4 text-sm max-lg:max-h-[43svh] max-lg:border-t max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:rounded-xl lg:border lg:p-5">
+    <section className="shrink-0 space-y-3 border-border px-4 py-2 text-sm lg:overflow-auto lg:bg-background/95 lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-5rem)] lg:w-[320px] lg:rounded-xl lg:border lg:p-5">
       <h2 className="flex items-center gap-2 font-semibold">
         <Flame className="size-5 text-aqi-usg" aria-hidden />
         {t("Термические аномалии", "Тэрмічныя анамаліі")}
