@@ -390,17 +390,22 @@ Alternatively, the content of `front/dist` can be placed into `back/pb_public/` 
 
 ### Releases on ecogomel.by
 
-Run these commands from the repository root in Windows PowerShell or PowerShell 7. Use the existing Git, Node/npm, Windows OpenSSH and tar installation. The deployment account needs its own authorized SSH key at `~/.ssh/ecogomel` and an already verified server host key in `known_hosts`. Connection settings live in `scripts/production.ps1`. Never commit private keys.
+Run the commands below from the repository root. Both clients use Git, OpenSSH and the same server helper in `scripts/production.py`. Each machine needs its own authorized key at `~/.ssh/ecogomel` and the verified server key in `known_hosts`. Never commit private keys.
 
-| Command | Effect |
-|---|---|
-| `.\status.ps1` | Read the live revision and rollback target. Check the public HTML, JavaScript and API, systemd services, Umami heartbeat, PostgreSQL and free disk. |
-| `.\deploy.ps1 -WhatIf` | Compare the production revision with pushed HEAD and print the components that would change. |
-| `.\deploy.ps1 -DryRun` | Read the production configuration and package committed HEAD locally. With Python 3.12+ installed, check the archive structure and digest. No upload or service changes. |
-| `.\deploy.ps1` | Deploy changed components from the pushed, tracked branch. A release with no runtime changes is a no-op. |
-| `.\deploy.ps1 -ApplyMigrations` | Explicitly authorize reviewed new PocketBase migrations after an offline database backup. |
-| `.\rollback.ps1 -WhatIf` | Preview the exact two revisions without changing the server. |
-| `.\rollback.ps1` | Confirm a switch to the previous code for all components changed in the last release. After success the displaced version becomes the next rollback target. |
+- On Linux use Python 3.12+ with venv and Node.js 24 with npm for builds. The client in `scripts/release.py` also supports a user-local Node distribution in `~/.local/share/ecogomel/node24/bin`. Status and rollback work without Node.
+- On Windows use PowerShell, tar, Python and Node/npm. Connection settings live in `scripts/production.ps1`.
+
+| Linux | PowerShell | Effect |
+|---|---|---|
+| `./status.sh` | `.\status.ps1` | Read the live revision and rollback target. Check the public HTML, JavaScript and API, systemd services, Umami heartbeat, PostgreSQL and free disk. |
+| `./deploy.sh --what-if` | `.\deploy.ps1 -WhatIf` | Compare the production revision with pushed HEAD and print the components that would change. |
+| `./deploy.sh --dry-run` | `.\deploy.ps1 -DryRun` | Read the production configuration and package committed HEAD locally. With Python 3.12+ installed, check the archive structure and digest. No upload or service changes. |
+| `./deploy.sh` | `.\deploy.ps1` | Deploy changed components from the pushed, tracked branch. A release with no runtime changes is a no-op. |
+| `./deploy.sh --apply-migrations` | `.\deploy.ps1 -ApplyMigrations` | Explicitly authorize reviewed new PocketBase migrations after an offline database backup. |
+| `./rollback.sh --what-if` | `.\rollback.ps1 -WhatIf` | Preview the exact two revisions without changing the server. |
+| `./rollback.sh` | `.\rollback.ps1` | Confirm a switch to the previous code for all components changed in the last release. After success the displaced version becomes the next rollback target. |
+
+Linux rollback requires interactive confirmation unless you pass `--yes`. If the release included migrations, review schema compatibility and pass `./rollback.sh --keep-schema` even with `--yes`. The two preview modes always leave production unchanged.
 
 The deployment uses a temporary Git archive under `build/`. Runtime paths must be clean. The scripts never commit or push, and exclude `tmp/`, test fixtures, local env files, database files and Telegram state. The production server needs Python 3.12 with venv, systemd and the existing services configured above.
 
@@ -440,7 +445,7 @@ The default-branch poller queues CI results for the current head, commit IDs, de
 | Sources and API | Missing or late publication, or an unreachable local endpoint |
 | Backups | No automatic archive or successful restore check within 27 hours |
 
-Non-resource alerts require two consecutive failures. The report group gets one message on failure, a reminder every six hours and a recovery after two healthy samples. Notification failures retry on the next tick. A complete host or network outage requires a separate external uptime check.
+Non-resource alerts require two consecutive failures. The report group gets one message on failure, a reminder every six hours and a recovery after two healthy samples. A failed log check leaves scheduled job alerts unchanged. The monitor retries transient systemctl and SQLite errors once and records diagnostics in `journalctl -u eco-watch`. A successful startup radiation import with regional readings covers the most recent hourly run only if it completed at or after that run was due. Notification failures retry on the next tick. A complete host or network outage requires a separate external uptime check.
 
 `eco-reboot.service` uses the same Telegram group. A normal systemd reboot (including a manual `sudo reboot`) triggers a notice before networking stops. The next boot checks Caddy, PocketBase, the bot, the public site and API, and Umami. It allows up to 90 seconds for startup and reports any missing services. The interval includes startup checks. Forced resets can skip the first notice. Installation, service restarts and deployments stay silent. Check with `journalctl -u eco-reboot`.
 

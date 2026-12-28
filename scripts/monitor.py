@@ -57,6 +57,7 @@ def jobs(logs, now, started, installed):
     rows = logs.execute("SELECT created,level,data FROM _logs WHERE message='catch_up' "
                         "ORDER BY created DESC LIMIT 14")
     steps = {}
+    radiation = None
     for created, level, raw in rows:
         if stamp(created) < started - 2:
             break
@@ -64,10 +65,34 @@ def jobs(logs, now, started, installed):
         result = json.loads(data.get("result") or "null")
         if not level and not (isinstance(result, dict) and result.get("failed")):
             steps[data.get("step")] = created
+            if data.get("step") == "radiation" and isinstance(result, dict) and result.get("posts", 0) > 0:
+                radiation = created
+    # Startup runs the same fetchReadings function as the hourly radiation job.
+    if radiation and stamp(radiation) >= due("radiation_fetch", now):
+        issues.pop("radiation_fetch", None)
     last["catch_up"] = max(steps.values(), default=None)
     if now - started > 600 and STEPS - steps.keys():
         issues["catch_up"] = "не завершены этапы " + ", ".join(sorted(STEPS - steps.keys()))
     return issues, last
+
+
+def check_jobs(now, installed):
+    for attempt in range(2):
+        stage = "systemctl"
+        try:
+            start = int(subprocess.check_output(["systemctl", "show", "ecopb", "-p",
+                                                 "ExecMainStartTimestampMonotonic", "--value"], timeout=4))
+            started = now - int(float(Path("/proc/uptime").read_text().split()[0])) + start // 1000000
+            stage = "auxiliary.db"
+            uri = DATA.joinpath("auxiliary.db").as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True, timeout=2)) as logs:
+                failures, last = jobs(logs, now, started, installed)
+            return started, failures, last
+        except (sqlite3.OperationalError, subprocess.SubprocessError, OSError) as exc:
+            print(f"Job check ({stage}): {type(exc).__name__}: {exc}", file=sys.stderr)
+            if attempt:
+                raise
+            time.sleep(1)
 
 
 def cpu_ticks():
@@ -109,6 +134,9 @@ def resource_issues(values, previous):
 def transition(state, issues, now):
     events = []
     for key in set(state) | set(issues):
+        # A failed log check gives no evidence that a scheduled job recovered.
+        if "Задачи PocketBase" in issues and (key in SCHEDULE or key == "catch_up"):
+            continue
         item = state.setdefault(key, {"count": 0, "sent": 0})
         if key in issues:
             item["count"] = max(0, item["count"]) + 1
@@ -158,13 +186,11 @@ def tick(db, now):
                 issues["Источник " + feed["id"]] = "нет свежих данных · ecogomel.by/status"
     except Exception:
         issues["PocketBase"] = "API источников недоступен"
+    stage = "job logs"
     try:
-        start = int(subprocess.check_output(["systemctl", "show", "ecopb", "-p",
-                                             "ExecMainStartTimestampMonotonic", "--value"], timeout=4))
-        started = now - int(float(Path("/proc/uptime").read_text().split()[0])) + start // 1000000
-        with closing(sqlite3.connect(DATA.joinpath("auxiliary.db").as_uri() + "?mode=ro", uri=True)) as logs:
-            failures, last = jobs(logs, now, started, installed)
+        started, failures, last = check_jobs(now, installed)
         # Keep the one-shot result after PocketBase prunes its activity logs.
+        stage = "startup cache"
         cache = json.loads(saved)
         if cache.get("started") and abs(cache["started"] - started) < 3 and cache.get("startup_ok"):
             failures.pop("catch_up", None)
@@ -172,7 +198,8 @@ def tick(db, now):
         saved = json.dumps(dict(started=started, last=last,
                                 startup_ok=bool(last["catch_up"] and now-started > 600 and "catch_up" not in failures)))
         issues.update(failures)
-    except Exception:
+    except Exception as exc:
+        print(f"Job check failed ({stage}): {type(exc).__name__}: {exc}", file=sys.stderr)
         issues["Задачи PocketBase"] = "не удалось прочитать журнал"
     latest = max((p.stat().st_mtime for p in (DATA / "backups").glob("@auto*.zip") if p.stat().st_size), default=0)
     if now - latest > 27 * 3600:

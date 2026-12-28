@@ -53,6 +53,40 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(len(mon.transition(state, {}, 420)), 1)
         self.assertFalse(state)
 
+    def test_log_outage_cannot_recover_a_missed_job(self):
+        state = {}
+        missed = {"radiation_fetch": "missing"}
+        outage = {"Задачи PocketBase": "unavailable"}
+        for n, issues in enumerate([missed, missed, outage, outage, missed, missed, {}, {}]):
+            events = mon.transition(state, issues, 1000 + n * 60)
+            if n == 1:
+                self.assertEqual(events, ["⚠ radiation_fetch · missing"])
+            elif n == 7:
+                self.assertEqual(events, ["✓ Восстановлено · radiation_fetch"])
+            else:
+                self.assertFalse(any("radiation_fetch" in event for event in events))
+
+    def test_radiation_catchup_covers_only_the_matching_interval(self):
+        logs = sqlite3.connect(":memory:")
+        self.addCleanup(logs.close)
+        logs.execute("CREATE TABLE _logs(message,created,level,data)")
+        now = mon.stamp("2026-12-28T10:30:00Z")
+        logs.execute("INSERT INTO _logs VALUES('catch_up','2026-12-28 10:29:14Z',4,?)",
+                     (json.dumps({"step": "radiation", "result": '{"posts":6,"saved":6}'}),))
+        self.assertIn("radiation_fetch", mon.jobs(logs, now, now - 120, 0)[0])
+        logs.execute("UPDATE _logs SET level=0, data=?", (json.dumps({"step": "radiation", "result": '{"posts":0}'}),))
+        self.assertIn("radiation_fetch", mon.jobs(logs, now, now - 120, 0)[0])
+        logs.execute("UPDATE _logs SET data=?", (json.dumps({"step": "radiation", "result": '{"posts":6,"saved":0}'}),))
+        self.assertNotIn("radiation_fetch", mon.jobs(logs, now, now - 120, 0)[0])
+        self.assertIn("radiation_fetch", mon.jobs(logs, now + 3600, now - 120, 0)[0])
+
+    def test_transient_log_failure_reopens_database(self):
+        with patch("monitor.subprocess.check_output", return_value=b"1000000"), \
+             patch("monitor.sqlite3.connect", side_effect=[sqlite3.OperationalError("locked"), sqlite3.connect(":memory:")]) as connect, \
+             patch("monitor.time.sleep"), patch("monitor.jobs", return_value=({}, {})):
+            self.assertEqual(mon.check_jobs(1234, 0)[1:], ({}, {}))
+            self.assertEqual(connect.call_count, 2)
+
     def test_growth(self):
         issues = mon.resource_issues((0, 80, 90, 99, 80*mon.MIB, 2*mon.MIB, 0), (50*mon.MIB, mon.MIB))
         self.assertEqual(set(issues), {"data.db", "ssd", "swap"})
